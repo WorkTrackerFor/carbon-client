@@ -341,11 +341,11 @@ fn ensure_assets<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, 
 fn install_fabric<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, mc_version: &str) -> Result<()> {
     let c = client();
     emit(app, "fabric", "resolving Fabric loader…", 0, 0);
-    let meta: Value = c
-        .get(format!("{FABRIC_META}/{mc_version}"))
-        .send()?
-        .error_for_status()?
-        .json()?;
+    let resp = c.get(format!("{FABRIC_META}/{mc_version}")).send()?;
+    let status = resp.status();
+    // Unknown versions come back 400 with a `[]` body (e.g. /loader/1.8.9) —
+    // parse first, let the empty-list check below attach the friendly error.
+    let meta: Value = if status.is_success() { resp.json()? } else { serde_json::json!([]) };
     let loader_ver = meta
         .as_array()
         .and_then(|a| a.first())
