@@ -504,19 +504,32 @@ fn resolve_libraries(engine: &Engine, version: &VersionJson, natives_dir: &Path)
         }
         // native library?
         if let Some(natives_map) = &lib.natives {
-            if let Some(rel) = natives_map.get("windows") {
+            if let Some(rel_raw) = natives_map.get("windows") {
+                // 1.8.x twitch libs ship "natives-windows-${arch}": the vanilla
+                // launcher interpolates ${arch} (64/32) before the classifier
+                // lookup. Without this the dest file never downloads and
+                // extract_zip dies on "The system cannot find the file
+                // specified. (os error 2)".
+                let arch = if cfg!(target_pointer_width = "64") { "64" } else { "32" };
+                let rel = rel_raw.replace("${arch}", arch);
                 let dest = natives_dir.join(rel.replace('/', "\\"));
                 if !dest.exists() {
                     if let Some(d) = lib.downloads.as_ref()
                         .and_then(|d| d.classifiers.as_ref())
-                        .and_then(|c| c.get("natives-windows").or_else(|| c.get("natives")))
+                        .and_then(|c| c.get(rel.as_str())
+                            .or_else(|| c.get("natives-windows"))
+                            .or_else(|| c.get("natives")))
                     {
                         download_to(&client, &lib_root, d, &dest)?;
                     }
                 }
-                extract_zip(&dest)?;
-                natives.push(dest.to_string_lossy().to_string());
-                classpath.push(dest.to_string_lossy().to_string());
+                // fail-soft: a natives jar we could neither find nor fetch
+                // must not block the launch (the game copes without it).
+                if dest.exists() {
+                    extract_zip(&dest)?;
+                    natives.push(dest.to_string_lossy().to_string());
+                    classpath.push(dest.to_string_lossy().to_string());
+                }
                 continue;
             }
         }
@@ -810,7 +823,7 @@ pub fn build_plan(
     vars.insert("user_type".into(), session.account_type.clone());
     vars.insert("clientid".into(), "0".into());
     vars.insert("launcher_name".into(), "CarbonClient".into());
-    vars.insert("launcher_version".into(), "0.3.1".into());
+    vars.insert("launcher_version".into(), "0.3.2".into());
     vars.insert("natives_directory".into(), natives_dir.to_string_lossy().to_string());
     vars.insert("classpath_separator".into(), ";".into());
     vars.insert("version_name".into(), inst.mc_version.clone());
@@ -1069,5 +1082,30 @@ mod dbg_args_tests {
         // feature rules: no --demo (non-demo session), resolution always passed
         assert!(!joined.contains("--demo"), "--demo leaked");
         assert!(joined.contains("--width 1280") && joined.contains("--height 720"), "resolution args missing");
+    }
+
+    #[test]
+    fn carbon_189_plan_resolves_arch_natives() {
+        let engine = Engine::new().unwrap();
+        let inst = Instance {
+            id: "carbon-189".into(),
+            name: "Carbon 1.8.9".into(),
+            mc_version: "1.8.9".into(),
+            loader: "forge".into(),
+            mem_mb: 0,
+            java_path: None,
+            shaders_enabled: false,
+            carbon: true,
+        };
+        // Regression: twitch-platform natives-windows-${arch} used to die on
+        // a bare "The system cannot find the file specified. (os error 2)"
+        // inside extract_zip (no ${arch} interpolation -> no classifier hit).
+        let plan = build_plan(&engine, &inst, &SessionInfo::offline("son"), 0, FlagPreset::Performance, 1280, 720, None)
+            .expect("carbon-189 plan must build");
+        let joined = plan.args.join(" ");
+        assert!(joined.contains("net.minecraft.launchwrapper.Launch"), "launchwrapper main class missing");
+        assert!(joined.contains("FMLTweaker"), "forge 1.8.9 FMLTweaker tweakClass missing: {joined}");
+        let natives = engine.game_dir("carbon-189").join("natives");
+        assert!(natives.join("natives-windows-64").exists(), "twitch natives-windows-64 jar missing");
     }
 }
