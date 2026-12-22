@@ -175,7 +175,10 @@ export function initAccounts() {
   onMsAuthCode(({ user_code, verification_uri }) => {
     $("ms-device-box")?.classList.remove("hidden");
     if ($("ms-user-code")) $("ms-user-code").textContent = user_code;
-    if ($("ms-uri")) $("ms-uri").textContent = verification_uri;
+    if ($("ms-uri")) {
+      $("ms-uri").textContent = verification_uri;
+      $("ms-uri").href = verification_uri;
+    }
     if ($("ms-poll-status")) $("ms-poll-status").textContent = "Waiting for Microsoft approval in your browser...";
     $("ms-copy-code").onclick = () => {
       navigator.clipboard?.writeText(user_code).catch(() => {});

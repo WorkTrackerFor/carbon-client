@@ -22,6 +22,19 @@ pub struct JavaRuntime {
     pub source: String, // JAVA_HOME | PATH | scan | registry-ish
 }
 
+/// CREATE_NO_WINDOW: a GUI-subsystem launcher must not let children
+/// (java probes, installers, the game) pop a console tab of their own.
+#[cfg(windows)]
+pub fn hide_console(mut cmd: std::process::Command) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    cmd
+}
+#[cfg(not(windows))]
+pub fn hide_console(cmd: std::process::Command) -> std::process::Command {
+    cmd
+}
+
 pub fn detect_java() -> Vec<JavaRuntime> {
     let mut found: Vec<JavaRuntime> = Vec::new();
     let mut roots: Vec<(PathBuf, &str)> = Vec::new();
@@ -51,7 +64,7 @@ pub fn detect_java() -> Vec<JavaRuntime> {
         r"HKLM\SOFTWARE\Eclipse Adoptium",
         r"HKLM\SOFTWARE\AdoptOpenJDK",
     ] {
-        if let Ok(out) = Command::new("reg")
+        if let Ok(out) = hide_console(Command::new("reg"))
             .args(["query", key, "/s"])
             .output()
         {
@@ -78,7 +91,7 @@ pub fn detect_java() -> Vec<JavaRuntime> {
         }
     }
     // PATH
-    if let Ok(out) = Command::new("where").args(["java.exe"]).output() {
+    if let Ok(out) = hide_console(Command::new("where")).args(["java.exe"]).output() {
         if out.status.success() {
             for line in String::from_utf8_lossy(&out.stdout).lines() {
                 push_runtime(&mut found, PathBuf::from(line.trim()), "PATH".to_string());
@@ -106,7 +119,7 @@ fn find_javaw(root: &Path) -> Vec<PathBuf> {
 }
 
 fn push_runtime(list: &mut Vec<JavaRuntime>, exe: PathBuf, source: String) {
-    let out = Command::new(&exe).arg("-version").output();
+    let out = hide_console(Command::new(&exe)).arg("-version").output();
     let (major, vendor) = match out {
         Ok(o) => {
             let s = format!(
@@ -223,7 +236,7 @@ pub fn physical_ram_mb() -> u64 {
 pub fn mem_info() -> (u64, u64) {
     static CACHE: std::sync::OnceLock<(u64, u64)> = std::sync::OnceLock::new();
     *CACHE.get_or_init(|| {
-        let out = Command::new("powershell")
+        let out = hide_console(Command::new("powershell"))
             .args(["-NoProfile", "-Command",
                    "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory*1024"])
             .output();
@@ -565,8 +578,8 @@ fn extract_zip(jar: &Path) -> Result<()> {
 /// Load the version json for this instance's loader, walking `inheritsFrom`
 /// chains (fabric/neoforge profiles inherit vanilla). Child wins on
 /// mainClass/logging; libraries are unioned (child first-wins by name);
-/// arguments merge per sub-key (child wins only when its list is non-empty,
-/// so Fabric's empty `arguments.game` cannot wipe vanilla's launch args);
+/// arguments merge by appending the child's non-empty lists to the parent's
+/// (Fabric ships empty lists; modern Forge/NeoForge append --launchTarget);
 /// assetIndex stays with the parent. Also returns the client jar
 /// paths for the classpath.
 fn load_version_chain(
@@ -652,27 +665,23 @@ fn merge_over(parent: &serde_json::Value, child: &serde_json::Value) -> serde_js
             merged[key] = v.clone();
         }
     }
-    // arguments: child wins per sub-key ONLY when the child list is non-empty.
-    // Fabric profiles ship arguments.game = [] and would otherwise wipe every
-    // vanilla launch argument (--username, --assetIndex, --assetsDir, ...).
+    // arguments: append the child's non-empty lists to the parent's. Fabric
+    // ships arguments.game = [] (nothing appended); modern Forge/NeoForge ship
+    // a short list (--launchTarget ...) that must NOT replace vanilla's
+    // --username/--assetIndex/... args.
     if let (Some(ca), Some(pa)) = (child.get("arguments"), merged.get("arguments")) {
         let mut out = pa.clone();
         for sub in ["game", "jvm"] {
             let child_list = ca.get(sub).and_then(|v| v.as_array());
             if let Some(list) = child_list {
                 if !list.is_empty() {
-                    if sub == "jvm" {
-                        // keep the parent's rule-gated JVM args, append the child's
-                        let mut combined = out
-                            .get("jvm")
-                            .and_then(|v| v.as_array())
-                            .cloned()
-                            .unwrap_or_default();
-                        combined.extend(list.iter().cloned());
-                        out["jvm"] = serde_json::json!(combined);
-                    } else {
-                        out[sub] = serde_json::json!(list);
-                    }
+                    let mut combined = out
+                        .get(sub)
+                        .and_then(|v| v.as_array())
+                        .cloned()
+                        .unwrap_or_default();
+                    combined.extend(list.iter().cloned());
+                    out[sub] = serde_json::json!(combined);
                 }
             }
         }
@@ -878,7 +887,7 @@ fn interpolate(s: &str, vars: &HashMap<String, String>) -> String {
 
 /// Spawn the game; returns (pid, rx of log lines).
 pub fn spawn(plan: &LaunchPlan) -> Result<(u32, Receiver<String>)> {
-    let mut cmd = Command::new(&plan.java);
+    let mut cmd = hide_console(Command::new(&plan.java));
     cmd.args(&plan.args)
         .current_dir(&plan.game_dir)
         .stdout(Stdio::piped())
@@ -999,6 +1008,31 @@ mod tests {
         assert_eq!(libs, vec!["com.parent:lib:1.0", "net.fabricmc:fabric-loader:0.16.9"]);
         // parent keys survive when child omits them
         assert!(merged["arguments"]["game"][0] == "parent-only");
+
+        // modern Forge: child ships a short game list; it must be APPENDED to
+        // vanilla's args, never replace them
+        let parent2 = serde_json::json!({
+            "mainClass": "net.minecraft.client.main.Main",
+            "arguments": { "game": ["--username", "${auth_player_name}", "--version", "${version_name}"] }
+        });
+        let child2 = serde_json::json!({
+            "mainClass": "net.minecraftforge.bootstrap.ForgeBootstrap",
+            "arguments": { "game": ["--launchTarget", "forge_client"] }
+        });
+        let merged2 = merge_over(&parent2, &child2);
+        let game2: Vec<String> = merged2["arguments"]["game"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(
+            game2,
+            vec![
+                "--username", "${auth_player_name}", "--version", "${version_name}",
+                "--launchTarget", "forge_client"
+            ]
+        );
     }
 }
 

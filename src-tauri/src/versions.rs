@@ -13,6 +13,7 @@ use crate::instance::Engine;
 const MOJANG_MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases/net/neoforged/neoforge";
 const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
+const FORGE_MAVEN: &str = "https://maven.minecraftforge.net/net/minecraftforge/forge";
 
 // ---------------- catalog ----------------
 
@@ -81,6 +82,28 @@ mod tests {
         assert!(cp.contains("fabric-loader"), "fabric loader missing from classpath");
         assert!(cp.contains("log4j"), "libraries missing from classpath");
         assert!(cp.contains("KnotClient"), "fabric mainClass missing from args");
+    }
+
+    #[test]
+    fn forge_candidates_latest_stable_per_line() {
+        let xml = "<metadata><versioning><versions>
+<version>1.21.1-52.1.21</version>
+<version>1.21.1-52.1.22</version>
+<version>1.21.1-52.1.22-beta</version>
+<version>1.21.10-60.0.0</version>
+<version>1.21-51.0.1</version>
+<version>1.12.2-14.23.5.2863</version>
+<version>1.12.2-14.23.5.2864</version>
+<version>1.20.1-47.4.32</version>
+</versions></versioning></metadata>";
+        let mut c = forge_candidates(xml, "1.21.1");
+        assert!(c.iter().all(|v| !v.contains("beta")), "beta leaked: {c:?}");
+        assert!(c.iter().all(|v| !v.starts_with("1.21.10")), "cross-line leak: {c:?}");
+        c.sort_by(|a, b| forge_build_key(b).cmp(&forge_build_key(a)));
+        assert_eq!(c, vec!["1.21.1-52.1.22".to_string(), "1.21.1-52.1.21".to_string()]);
+        let mut c2 = forge_candidates(xml, "1.12.2");
+        c2.sort_by(|a, b| forge_build_key(b).cmp(&forge_build_key(a)));
+        assert_eq!(c2, vec!["1.12.2-14.23.5.2864".to_string(), "1.12.2-14.23.5.2863".to_string()]);
     }
 }
 
@@ -398,12 +421,14 @@ fn install_neoforge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engin
         fs::write(&installer, bytes)?;
     }
     // installer writes versions/<mc>-neoforge + libraries; run from mc_dir
-    let java = crate::launcher::detect_java()
-        .first()
-        .map(|j| j.path.clone())
+    let java = crate::launcher::pick_java_for(mc_version)
         .context("no Java for NeoForge installer")?;
+    let lp = engine.mc_dir.join("launcher_profiles.json");
+    if !lp.is_file() {
+        fs::write(&lp, "{}")?;
+    }
     emit(app, "neoforge", &format!("running installer {neo_ver}…"), 0, 0);
-    let out = std::process::Command::new(&java)
+    let out = crate::launcher::hide_console(std::process::Command::new(&java))
         .arg("-jar")
         .arg(&installer)
         .args(["--installClient"])
@@ -421,34 +446,121 @@ fn install_neoforge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engin
     Ok(())
 }
 
-/// Legacy Forge (1.8.9 line): official classifier installer, run headless
-/// with a Java 8 runtime when one is detected (the 11.15 installer predates
-/// modern JVMs). Writes versions/<mc>-forge profile into the shared cache.
+/// Numeric sort key for a forge version tail ("52.1.22" -> [52,1,22]).
+fn forge_build_key(v: &str) -> Vec<u64> {
+    v.split(['.', '-']).filter_map(|p| p.parse().ok()).collect()
+}
+
+/// Stable Forge builds for one MC line from the official maven metadata.
+/// Prefix keeps 1.21.1 from matching 1.21.10; rc/beta/alpha tails drop.
+fn forge_candidates(xml: &str, mc_version: &str) -> Vec<String> {
+    let prefix = format!("{mc_version}-");
+    xml.lines()
+        .filter_map(|l| l.trim().strip_prefix("<version>")?.strip_suffix("</version>").map(String::from))
+        .filter(|v| v.starts_with(&prefix))
+        .filter(|v| {
+            let rest = &v[prefix.len()..];
+            let low = rest.to_lowercase();
+            !rest.is_empty() && !low.contains("rc") && !low.contains("beta") && !low.contains("alpha")
+        })
+        .collect()
+}
+
+/// Newest stable Forge for this MC line. 1.8.9 stays on the hand-picked
+/// build: only it has a tested install_profile.json recipe.
+fn resolve_forge_version(c: &reqwest::blocking::Client, mc_version: &str) -> Result<String> {
+    if mc_version == "1.8.9" {
+        return Ok("1.8.9-11.15.1.2318-1.8.9".to_string());
+    }
+    let xml = c
+        .get(format!("{FORGE_MAVEN}/maven-metadata.xml"))
+        .send()?
+        .error_for_status()?
+        .text()?;
+    let mut cands = forge_candidates(&xml, mc_version);
+    if cands.is_empty() {
+        anyhow::bail!("no stable Forge build for {mc_version} on maven.minecraftforge.net");
+    }
+    cands.sort_by(|a, b| forge_build_key(b).cmp(&forge_build_key(a)));
+    Ok(cands.remove(0))
+}
+
+/// Forge for any MC line: resolve the newest stable build from the official
+/// maven metadata, run its installer headless, and write the
+/// versions/<mc>-forge profile into the shared cache. 1.8.9 keeps the legacy
+/// install_profile.json recipe (its installer predates --installClient).
 fn install_forge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, mc_version: &str) -> Result<()> {
-    // last stable 1.8.9 Forge build; other legacy versions follow the same shape
-    let forge_ver = match mc_version {
-        "1.8.9" => "1.8.9-11.15.1.2318-1.8.9",
-        other => anyhow::bail!("legacy Forge installer only wired for 1.8.9 (got {other}); use Vanilla/Fabric for this version"),
-    };
     let c = client();
-    let url = format!("https://maven.minecraftforge.net/net/minecraftforge/forge/{forge_ver}/forge-{forge_ver}-installer.jar");
+    let forge_ver = resolve_forge_version(&c, mc_version)?;
+    let url = format!("{FORGE_MAVEN}/{forge_ver}/forge-{forge_ver}-installer.jar");
     let installer = engine.mc_dir.join(format!("forge-{forge_ver}-installer.jar"));
     if !installer.is_file() {
         emit(app, "forge", &format!("downloading forge {forge_ver} installer"), 0, 0);
         let bytes = c.get(&url).send()?.error_for_status()?.bytes()?;
         fs::write(&installer, bytes)?;
     }
-    let javas = crate::launcher::detect_java();
-    let java = javas.iter().find(|j| j.major == 8).map(|j| j.path.clone())
-        .or_else(|| javas.first().map(|j| j.path.clone()))
-        .context("no Java for Forge installer (install Temurin 8)")?;
+    let java = crate::launcher::pick_java_for(mc_version)
+        .context("no Java for the Forge installer (install a JDK)")?;
     emit(app, "forge", &format!("running forge installer {forge_ver}…"), 0, 0);
-    let out = std::process::Command::new(&java)
-        .arg("-jar")
-        .arg(&installer)
-        .arg("--extract")
-        .current_dir(&engine.mc_dir)
-        .output()?;
+    let profile_id = format!("{mc_version}-forge");
+    let run = |args: &[&str]| -> Result<std::process::Output> {
+        Ok(crate::launcher::hide_console(std::process::Command::new(&java))
+            .arg("-jar")
+            .arg(&installer)
+            .args(args)
+            .current_dir(&engine.mc_dir)
+            .output()?)
+    };
+
+    if mc_version == "1.8.9" {
+        // GUI-less client install: the 1.8.9 installer only writes the profile
+        // via its Swing panel, so take install_profile.json out of the jar
+        // ourselves, re-id it to <mc>-forge, and stage the universal jar.
+        let out = run(&["--extract"])?;
+        let log = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if !out.status.success() {
+            anyhow::bail!("forge installer failed:\n{log}");
+        }
+        let mut zip = zip::ZipArchive::new(fs::File::open(&installer)?)?;
+        let profile: Value = serde_json::from_reader(zip.by_name("install_profile.json")?)?;
+        let vi = profile
+            .get("versionInfo")
+            .context("install_profile.json has no versionInfo")?
+            .as_object()
+            .context("versionInfo is not an object")?
+            .clone();
+        let mut vi_obj = vi;
+        vi_obj.insert("id".into(), json!(profile_id));
+        let vdir = engine.mc_dir.join("versions").join(&profile_id);
+        fs::create_dir_all(&vdir)?;
+        fs::write(vdir.join(format!("{profile_id}.json")), serde_json::to_string_pretty(&vi_obj)?)?;
+
+        let universal = engine.mc_dir.join(format!("forge-{forge_ver}-universal.jar"));
+        let lib_rel = crate::launcher::maven_to_relpath(&format!("net.minecraftforge:forge:{forge_ver}"));
+        let lib_dst = engine.mc_dir.join("libraries").join(&lib_rel);
+        if universal.is_file() {
+            if let Some(p) = lib_dst.parent() {
+                fs::create_dir_all(p)?;
+            }
+            fs::copy(&universal, &lib_dst)?;
+        }
+        emit(app, "forge", &format!("forge {profile_id} installed"), 1, 1);
+        return Ok(());
+    }
+
+    // Modern installer: --installClient needs launcher_profiles.json plus the
+    // vanilla profile (install_version downloads those first). It writes
+    // versions/<mc>-forge-<forgever>; re-id that to <mc>-forge so the
+    // launcher's loader_suffix lookup matches.
+    let lp = engine.mc_dir.join("launcher_profiles.json");
+    if !lp.is_file() {
+        fs::write(&lp, "{}")?;
+    }
+    let out = run(&["--installClient"])?;
     let log = format!(
         "{}{}",
         String::from_utf8_lossy(&out.stdout),
@@ -457,33 +569,33 @@ fn install_forge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, 
     if !out.status.success() {
         anyhow::bail!("forge installer failed:\n{log}");
     }
-
-    // GUI-less client install: the 1.8.9 installer only writes the profile via
-    // its Swing panel, so take install_profile.json out of the jar ourselves,
-    // re-id it to <mc>-forge, and stage the universal jar at its maven path.
-    let mut zip = zip::ZipArchive::new(fs::File::open(&installer)?)?;
-    let profile: Value = serde_json::from_reader(zip.by_name("install_profile.json")?)?;
-    let vi = profile
-        .get("versionInfo")
-        .context("install_profile.json has no versionInfo")?
-        .as_object()
-        .context("versionInfo is not an object")?
-        .clone();
-    let profile_id = format!("{mc_version}-forge");
-    let mut vi_obj = vi;
-    vi_obj.insert("id".into(), json!(profile_id));
-    let vdir = engine.mc_dir.join("versions").join(&profile_id);
-    fs::create_dir_all(&vdir)?;
-    fs::write(vdir.join(format!("{profile_id}.json")), serde_json::to_string_pretty(&vi_obj)?)?;
-
-    let universal = engine.mc_dir.join(format!("forge-{forge_ver}-universal.jar"));
-    let lib_rel = crate::launcher::maven_to_relpath(&format!("net.minecraftforge:forge:{forge_ver}"));
-    let lib_dst = engine.mc_dir.join("libraries").join(&lib_rel);
-    if universal.is_file() {
-        if let Some(p) = lib_dst.parent() {
-            fs::create_dir_all(p)?;
+    let vroot = engine.mc_dir.join("versions");
+    let prefixed = format!("{mc_version}-forge-");
+    let src_dir = fs::read_dir(&vroot)
+        .ok()
+        .and_then(|rd| {
+            rd.flatten()
+                .find(|e| e.file_name().to_string_lossy().starts_with(&prefixed))
+                .map(|e| e.path())
+        });
+    let dst = vroot.join(&profile_id);
+    fs::create_dir_all(&dst)?;
+    match src_dir {
+        Some(src) => {
+            let name = src.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let mut vi: Value =
+                serde_json::from_str(&fs::read_to_string(src.join(format!("{name}.json")))?)?;
+            vi["id"] = json!(profile_id);
+            fs::write(
+                dst.join(format!("{profile_id}.json")),
+                serde_json::to_string_pretty(&vi)?,
+            )?;
+            let _ = fs::remove_dir_all(&src);
         }
-        fs::copy(&universal, &lib_dst)?;
+        None => anyhow::ensure!(
+            dst.join(format!("{profile_id}.json")).is_file(),
+            "forge installer produced no version json"
+        ),
     }
     emit(app, "forge", &format!("forge {profile_id} installed"), 1, 1);
     Ok(())

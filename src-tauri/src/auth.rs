@@ -288,14 +288,14 @@ pub fn login_microsoft(
         }),
     );
 
-    // Open the default browser
-    let _ = std::process::Command::new("cmd")
+    // Open the default browser (hidden console: no stray cmd tab)
+    let _ = crate::launcher::hide_console(std::process::Command::new("cmd"))
         .args(["/C", "start", "", &dc.verification_uri])
         .spawn();
 
     // 2. Poll for tokens until approved, expired, or cancelled
     let mut interval = Duration::from_secs(dc.interval.max(3));
-    let deadline = Instant::now() + Duration::from_secs(dc.expires_in.clamp(60, 600));
+    let deadline = Instant::now() + Duration::from_secs(dc.expires_in.max(60));
     let (access, refresh) = loop {
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("Sign-in cancelled.");

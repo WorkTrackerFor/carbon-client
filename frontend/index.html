@@ -122,7 +122,7 @@
                 <select id="ver-loader">
                   <option value="vanilla">Vanilla</option>
                   <option value="fabric" selected>Fabric</option>
-                  <option value="forge">Forge (1.8.9)</option>
+                  <option value="forge">Forge</option>
                   <option value="neoforge">NeoForge</option>
                 </select>
               </div>
@@ -194,8 +194,14 @@
               <select id="ni-loader">
                 <option value="vanilla">Vanilla</option>
                 <option value="fabric" selected>Fabric</option>
-                <option value="forge">Forge (1.8.9)</option>
+                <option value="forge">Forge</option>
                 <option value="neoforge">NeoForge</option>
+              </select>
+            </div>
+            <div class="field" style="width:190px"><label for="ni-setup">Setup</label>
+              <select id="ni-setup">
+                <option value="carbon" selected>Carbon Client (default mods)</option>
+                <option value="custom">Custom (empty)</option>
               </select>
             </div>
             <button id="ni-create" class="btn-primary" style="align-self:end;height:34px">Create &amp; Play</button>
@@ -420,7 +426,7 @@
           <code id="ms-user-code">--------</code>
           <button id="ms-copy-code" class="btn-outline sm">Copy code</button>
         </div>
-        <div id="ms-uri" class="muted" style="font-size:11px;user-select:text"></div>
+        <a id="ms-uri" class="muted" target="_blank" rel="noopener" style="font-size:11px;user-select:text"></a>
         <div id="ms-poll-status" class="status-line">Waiting for approval...</div>
       </div>
       <div id="ms-err" class="err-line"></div>

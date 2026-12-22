@@ -65,19 +65,30 @@ export function initInstances() {
   $("ni-create").onclick = async () => {
     const id = $("ni-id").value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
     if (!id) return toast("Enter a valid folder ID (letters, numbers, hyphens)");
+    const loader = $("ni-loader").value;
+    const setup = $("ni-setup")?.value || "carbon";
     try {
       S.state.store = await invoke("create_instance", {
         id,
         name: $("ni-name").value.trim() || id,
         mcVersion: $("ni-mcver").value || "1.21.1",
-        loader: $("ni-loader").value,
+        loader,
       });
       S.currentId = id;
       $("ni-id").value = "";
       $("ni-name").value = "";
       $("new-inst-drawer")?.classList.add("hidden");
+      const carbon = setup === "carbon" && loader !== "vanilla";
+      if (carbon) {
+        toast(`Setting up Carbon Client on ${id}...`);
+        try {
+          await invoke("install_preset", { id, shaders: !!$("home-shaders")?.checked });
+        } catch (e) {
+          toast("Carbon Boost: " + e);
+        }
+      }
       await _refresh();
-      toast(`Created profile ${id}`);
+      toast(carbon ? `Carbon profile ${id} ready` : `Created profile ${id}`);
       playNow(id);
     } catch (e) {
       toast(String(e));
