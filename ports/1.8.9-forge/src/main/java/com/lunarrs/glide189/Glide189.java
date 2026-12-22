@@ -17,6 +17,8 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import java.util.Map;
+
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
@@ -26,7 +28,7 @@ import java.time.format.DateTimeFormatter;
  * the valuable toggles are HUD modules, CPS/keystrokes, FOV/zoom,
  * fullbright, vignette/crosshair/damage tint and toggle sprint.
  */
-@Mod(modid = "glide", name = "GLIDE 1.8.9", version = "1.4.0", clientSideOnly = true)
+@Mod(modid = "glide", name = "GLIDE 1.8.9", version = "1.5.0", clientSideOnly = true)
 public class Glide189 {
     private static final long[] leftClicks = new long[4096];
     private static final long[] rightClicks = new long[4096];
@@ -35,7 +37,25 @@ public class Glide189 {
     private static long frames, windowStart = System.nanoTime();
     private static int fps;
     private static Float origFov, origGamma;
+    private static boolean fpsUnlockDone;
     private final CarbonLitePass carbonLite = new CarbonLitePass();
+
+    /** fpsUnlock: raise the 1.8.9 frame cap and kill vsync once, via reflection
+     *  (field names differ across MCP mappings; scan whatever exists). */
+    private static void applyFpsUnlock(GameSettings gs) {
+        if (fpsUnlockDone) return;
+        fpsUnlockDone = true;
+        for (String name : new String[] { "fpsLimit", "limitFramerate", "maxFps" }) {
+            try {
+                java.lang.reflect.Field f = GameSettings.class.getDeclaredField(name);
+                if (f.getType() == int.class) f.setInt(gs, 512);
+            } catch (Throwable ignored) {}
+        }
+        try {
+            java.lang.reflect.Field f = GameSettings.class.getDeclaredField("enableVsync");
+            if (f.getType() == boolean.class) f.setBoolean(gs, false);
+        } catch (Throwable ignored) {}
+    }
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
@@ -81,7 +101,20 @@ public class Glide189 {
         prevLmb = lmb; prevRmb = rmb;
 
         GameSettings gs = mc.gameSettings;
+        if (cfg.on("fpsUnlock")) applyFpsUnlock(gs);
         boolean zoomHeld = cfg.on("zoom") && Keyboard.isKeyDown(Keyboard.KEY_C);
+        if (zoomHeld) {
+            // Lunar-style scroll zoom while holding C
+            int wheel = Mouse.getDWheel();
+            if (wheel != 0) {
+                double cur = cfg.setting("zoom", "zoomFov", 25);
+                double next = Math.max(5, Math.min(60, cur - Math.signum(wheel) * 2));
+                Map<String, Double> z = cfg.settings.get("zoom");
+                if (z == null) { z = new java.util.LinkedHashMap<>(); cfg.settings.put("zoom", z); }
+                z.put("zoomFov", next);
+                State189.save(cfg);
+            }
+        }
         if (!zoomHeld && !cfg.on("fovChanger")) {
             origFov = gs.fovSetting;
         } else {
@@ -96,6 +129,24 @@ public class Glide189 {
         if (cfg.on("toggleSprint") && gs.keyBindForward.isKeyDown()
                 && !gs.keyBindSneak.isKeyDown() && mc.thePlayer.getFoodStats().getFoodLevel() > 6)
             mc.thePlayer.setSprinting(true);
+
+        if (cfg.on("autoRespawn") && mc.currentScreen != null
+                && mc.currentScreen.getClass().getSimpleName().equals("GuiGameOver")) {
+            try {
+                java.lang.reflect.Field bl = net.minecraft.client.gui.GuiScreen.class.getDeclaredField("buttonList");
+                bl.setAccessible(true);
+                java.util.List<?> buttons = (java.util.List<?>) bl.get(mc.currentScreen);
+                for (Object b : buttons) {
+                    net.minecraft.client.gui.GuiButton btn = (net.minecraft.client.gui.GuiButton) b;
+                    if (btn.displayString != null && btn.displayString.toLowerCase().contains("respawn")) {
+                        java.lang.reflect.Method ap = net.minecraft.client.gui.GuiScreen.class.getDeclaredMethod("actionPerformed", net.minecraft.client.gui.GuiButton.class);
+                        ap.setAccessible(true);
+                        ap.invoke(mc.currentScreen, btn);
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
     }
 
     /** End of EntityRenderer.renderWorld: CarbonLite screen-space post pass. */
@@ -156,6 +207,46 @@ public class Glide189 {
         }
         if (cfg.on("damageTint")) drawTint(mc, sr, cfg);
         if (cfg.on("crosshair")) drawCrosshair(mc, sr);
+        if (cfg.on("armorStatus")) drawArmor(mc, sr);
+        if (cfg.on("potionStatus")) drawPotions(mc);
+    }
+
+    /** Armor durability bars, top-right (Lunar/Feather staple). 1.8.9 reads
+     *  durability straight off the worn ItemStacks (no EnumLivingArmor here). */
+    private void drawArmor(Minecraft mc, ScaledResolution sr) {
+        int w = sr.getScaledWidth();
+        int x = w - 46;
+        int y = 4;
+        for (int i = 0; i < 4; i++) {
+            net.minecraft.item.ItemStack is = mc.thePlayer.inventory.armorInventory[i];
+            if (is == null || !is.isItemStackDamageable()) continue;
+            int max = is.getMaxDamage();
+            int dmg = is.getItemDamage();
+            if (max <= 0) continue;
+            double ratio = 1.0 - (double) dmg / max;
+            int barW = (int) Math.round(40 * Math.max(0, Math.min(1, ratio)));
+            int r = (int) (255 * (1 - ratio));
+            int g = (int) (255 * ratio);
+            int col = 0xFF000000 | (r << 8) | g;
+            Gui.drawRect(x, y, x + 40, y + 3, 0x90000000);
+            Gui.drawRect(x, y, x + barW, y + 3, col);
+            y += 5;
+        }
+    }
+
+    /** Active potion effect icons, top-right under the armor bars. */
+    private void drawPotions(Minecraft mc) {
+        if (mc.thePlayer.getActivePotionEffects().isEmpty()) return;
+        mc.getTextureManager().bindTexture(new net.minecraft.util.ResourceLocation("textures/gui/potions.png"));
+        int x = new ScaledResolution(mc).getScaledWidth() - 22;
+        int y = 26;
+        for (net.minecraft.potion.PotionEffect pe : mc.thePlayer.getActivePotionEffects()) {
+            int id = pe.getPotionID();
+            if (id < 0 || id > 31) continue;
+            // 1.8.9 drawTexturedModalRect lives on Gui/GuiIngame (always present in HUD)
+            mc.ingameGUI.drawTexturedModalRect(x, y, (id % 14) * 18, (id / 14) * 18, 18, 18);
+            y += 20;
+        }
     }
 
     private String keyName(KeyBinding kb) {

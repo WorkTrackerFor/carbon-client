@@ -94,7 +94,7 @@ pub fn toggle(dir: &Path, file: &str) -> Result<ModEntry> {
 // ---------------- Carbon Boost ----------------
 
 /// Bump when the stack below changes so existing instances get re-checked.
-const STACK_VERSION: u32 = 1;
+const STACK_VERSION: u32 = 2;
 const MANIFEST: &str = "carbon-boost.json";
 /// The version pins below were checked for this Minecraft version only.
 const PINNED_MC: &str = "1.21.1";
@@ -122,14 +122,15 @@ const STACK: &[BoostMod] = &[
     boost("P7dR8mSH", "fabric-api", "0.116.19+1.21.1", true),
     boost("gvQqBUqZ", "lithium", "mc1.21.1-0.15.4-fabric", true),
     boost("uXXizFIs", "ferritecore", "7.0.3-fabric", true),
-    boost("9s6osm5g", "cloth-config", "15.0.166+fabric", false),
     boost("5ZwdcRci", "immediatelyfast", "1.6.15+1.21.1-fabric", false),
     boost("NNAgCjsB", "entityculling", "1.12.3", false),
     boost("nmDcB62a", "modernfix", "5.25.1+mc1.21.1", false),
     boost("51shyZVL", "moreculling", "1.0.11", false),
     boost("g96Z4WVZ", "badoptimizations", "3.0.1", false),
     boost("fQEb0iXm", "krypton", "0.2.8", false),
-    boost("PtjYWJkn", "sodium-extra", "mc1.21.1-0.9.7+fabric", false),
+    // v2 swap: cloth-config + sodium-extra (UI-only) out, pure perf in
+    boost("iG6ZHsUV", "cull-less-leaves", "1.4.2+1.21-fabric", false),
+    boost("hasdd01q", "noisium", "2.7.0+mc1.21-1.21.1", false),
 ];
 
 #[derive(Debug, Default, Serialize, Deserialize)]

@@ -18,12 +18,15 @@ public class State189 {
     public static State189 CURRENT = new State189();
     public static File CONFIG_FILE;
 
+    // PVP-max defaults: everything a Lunar/Feather 1.8.9 player wants, on.
     static final String[][] MODULES = {
-        { "fps", "true" }, { "ping", "true" }, { "coords", "true" }, { "clock", "false" },
-        { "cps", "false" }, { "keystrokes", "true" }, { "damageTint", "false" },
-        { "vignette", "true" }, { "crosshair", "false" }, { "fullbright", "false" },
-        { "fovChanger", "false" }, { "zoom", "false" }, { "toggleSprint", "false" },
+        { "fps", "true" }, { "ping", "true" }, { "coords", "true" }, { "clock", "true" },
+        { "cps", "true" }, { "keystrokes", "true" }, { "damageTint", "true" },
+        { "vignette", "true" }, { "crosshair", "true" }, { "fullbright", "true" },
+        { "fovChanger", "false" }, { "zoom", "true" }, { "toggleSprint", "true" },
         { "carbonLite", "true" },
+        { "autoRespawn", "true" }, { "fpsUnlock", "true" },
+        { "armorStatus", "true" }, { "potionStatus", "true" },
     };
 
     /** Seed values persisted into glide.json so the shared schema stays complete. */

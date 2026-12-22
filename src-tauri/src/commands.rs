@@ -372,8 +372,17 @@ fn launch_blocking(
         }
     };
 
-    let plan = {
-        if let Err(err) = mods::ensure_core(
+    // Default video: frame cap raised + vsync off, applied once per profile
+        // (first launch; after that the user's own tweaks are preserved).
+        let gd = e.game_dir(&id);
+        if !gd.join("options.txt.before-ultra").exists() {
+            if let Err(err) = mods::apply_ultra_options(&gd) {
+                eprintln!("[carbon] default video settings skipped: {err}");
+            }
+        }
+
+        let plan = {
+            if let Err(err) = mods::ensure_core(
             &e.game_dir(&id),
             &e.data_dir.join("mod-cache"),
             &inst.mc_version,
