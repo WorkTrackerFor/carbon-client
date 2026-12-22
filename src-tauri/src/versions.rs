@@ -323,10 +323,17 @@ fn install_fabric<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine,
         .send()?
         .error_for_status()?
         .json()?;
-    let loader_ver = meta[0]["loader"]["version"]
-        .as_str()
-        .context("no fabric loader version")?
-        .to_string();
+    let loader_ver = meta
+        .as_array()
+        .and_then(|a| a.first())
+        .and_then(|e| e["loader"]["version"].as_str())
+        .map(str::to_string)
+        .with_context(|| {
+            format!(
+                "Fabric loader has no release for {mc_version} - Fabric starts at 1.14; \
+                 pick Forge for 1.8.9 or Vanilla"
+            )
+        })?;
     let profile: Value = c
         .get(format!("{FABRIC_META}/{mc_version}/{loader_ver}/profile/json"))
         .send()?

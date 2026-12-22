@@ -181,8 +181,8 @@ pub fn install_preset(
     fs::create_dir_all(&mods)?;
     ensure_core(game_dir, cache_dir, mc_version, loader)?;
 
-    if !matches!(loader, "fabric" | "neoforge") {
-        anyhow::bail!("Carbon Boost needs a Fabric profile");
+    if !matches!(loader, "fabric" | "neoforge" | "forge") {
+        anyhow::bail!("Carbon Boost needs a modded profile (Fabric, Forge or NeoForge)");
     }
     if is_current(game_dir, mc_version, with_shaders) {
         return list_files(&mods);
@@ -228,6 +228,14 @@ pub fn install_preset(
         }
     }
     if downloads.is_empty() {
+        if failures.is_empty() {
+            // No Carbon Boost build exists for this Minecraft version at all
+            // (1.8.9 and older): nothing to install, nothing worth retrying.
+            // Record an empty manifest so later launches short-circuit.
+            eprintln!("[carbon boost] no builds exist for {mc_version}: nothing to install");
+            write_manifest(game_dir, mc_version, with_shaders, true, Vec::new(), Vec::new())?;
+            return list_files(&mods);
+        }
         anyhow::bail!("Carbon Boost download failed ({})", failures.join("; "));
     }
 
@@ -342,6 +350,26 @@ fn is_current(game_dir: &Path, mc_version: &str, shaders: bool) -> bool {
             .all(|f| mods.join(f).exists() || mods.join(format!("{f}.disabled")).exists())
 }
 
+fn write_manifest(
+    game_dir: &Path,
+    mc_version: &str,
+    shaders: bool,
+    complete: bool,
+    files: Vec<String>,
+    switched_off: Vec<String>,
+) -> Result<()> {
+    let manifest = Manifest {
+        stack: STACK_VERSION,
+        mc: mc_version.to_string(),
+        shaders,
+        complete,
+        files,
+        switched_off,
+    };
+    fs::write(game_dir.join(MANIFEST), serde_json::to_string_pretty(&manifest)?)?;
+    Ok(())
+}
+
 fn apply(
     game_dir: &Path,
     mc_version: &str,
@@ -405,15 +433,7 @@ fn apply(
         }
     }
 
-    let manifest = Manifest {
-        stack: STACK_VERSION,
-        mc: mc_version.to_string(),
-        shaders,
-        complete,
-        files,
-        switched_off,
-    };
-    fs::write(game_dir.join(MANIFEST), serde_json::to_string_pretty(&manifest)?)?;
+    write_manifest(game_dir, mc_version, shaders, complete, files, switched_off)?;
     Ok(())
 }
 
@@ -578,5 +598,24 @@ mod tests {
         let out = ultra_options("version:3955\nmaxFps:60\nfov:0.0\n");
         assert!(out.starts_with("version:3955\nmaxFps:260\nfov:0.0\n"));
         assert!(out.contains("\nrenderClouds:\"false\"\n"));
+    }
+
+    #[test]
+    fn empty_manifest_counts_as_current() {
+        let dir = temp("empty-manifest");
+        write_manifest(&dir, "1.8.9", false, true, Vec::new(), Vec::new()).unwrap();
+        assert!(is_current(&dir, "1.8.9", false));
+        assert!(!is_current(&dir, "1.8.9", true));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn versions_without_boost_builds_are_a_clean_noop() {
+        let dir = temp("noop-189");
+        let entries = install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false).unwrap();
+        assert!(entries.is_empty(), "1.8.9 has no stack builds: {entries:?}");
+        assert!(dir.join(MANIFEST).is_file());
+        assert!(is_current(&dir, "1.8.9", false));
+        fs::remove_dir_all(dir).unwrap();
     }
 }
