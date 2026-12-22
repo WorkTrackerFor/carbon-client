@@ -187,7 +187,7 @@ public class GlideScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(0, 0, width, height, 0x80000000);
+        ctx.fill(0, 0, width, height, 0x50000000);
         int x = px(), y = py(), w = panelW(), h = panelH();
         CarbonTheme.roundRect(ctx, x, y, w, h, 10, CarbonTheme.PANEL);
         CarbonTheme.roundBorder(ctx, x, y, w, h, 10, CarbonTheme.HAIR);

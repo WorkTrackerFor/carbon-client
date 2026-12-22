@@ -176,6 +176,7 @@ pub fn install_preset(
     mc_version: &str,
     loader: &str,
     with_shaders: bool,
+    carbon: bool,
 ) -> Result<Vec<ModEntry>> {
     let mods = sub_dir(game_dir, Kind::Mods);
     fs::create_dir_all(&mods)?;
@@ -185,6 +186,10 @@ pub fn install_preset(
         anyhow::bail!("Carbon Boost needs a modded profile (Fabric, Forge or NeoForge)");
     }
     if is_current(game_dir, mc_version, with_shaders) {
+        if carbon {
+            // still enforce the closed ecosystem on the up-to-date path
+            prune(game_dir, &read_manifest(game_dir))?;
+        }
         return list_files(&mods);
     }
 
@@ -233,13 +238,17 @@ pub fn install_preset(
             // (1.8.9 and older): nothing to install, nothing worth retrying.
             // Record an empty manifest so later launches short-circuit.
             eprintln!("[carbon boost] no builds exist for {mc_version}: nothing to install");
+            if carbon {
+                // closed ecosystem: even with an empty stack, retire strays
+                prune(game_dir, &Manifest::default())?;
+            }
             write_manifest(game_dir, mc_version, with_shaders, true, Vec::new(), Vec::new())?;
             return list_files(&mods);
         }
         anyhow::bail!("Carbon Boost download failed ({})", failures.join("; "));
     }
 
-    apply(game_dir, mc_version, with_shaders, failures.is_empty(), &downloads)?;
+    apply(game_dir, mc_version, with_shaders, failures.is_empty(), carbon, &downloads)?;
     list_files(&mods)
 }
 
@@ -375,6 +384,7 @@ fn apply(
     mc_version: &str,
     shaders: bool,
     complete: bool,
+    carbon: bool,
     downloads: &[Download],
 ) -> Result<()> {
     let mods = sub_dir(game_dir, Kind::Mods);
@@ -433,7 +443,38 @@ fn apply(
         }
     }
 
+    if carbon {
+        let current = Manifest {
+            files: files.clone(),
+            switched_off: switched_off.clone(),
+            ..Manifest::default()
+        };
+        prune(game_dir, &current)?;
+    }
     write_manifest(game_dir, mc_version, shaders, complete, files, switched_off)?;
+    Ok(())
+}
+
+/// Lunar-style closed ecosystem: in Carbon-managed profiles retire every jar
+/// that is not part of the current manifest (the GLIDE core jar is ours and
+/// stays). User-added mods belong in their own Custom profile instead.
+fn prune(game_dir: &Path, manifest: &Manifest) -> Result<()> {
+    let mods = sub_dir(game_dir, Kind::Mods);
+    let retired = game_dir.join("mods-retired");
+    let allowed: std::collections::HashSet<String> = manifest
+        .files
+        .iter()
+        .chain(manifest.switched_off.iter())
+        .cloned()
+        .collect();
+    for e in list_files(&mods)? {
+        if e.display == "glide.jar" || allowed.contains(&e.display) {
+            continue;
+        }
+        fs::create_dir_all(&retired)?;
+        fs::rename(mods.join(&e.file), retired.join(&e.file))
+            .with_context(|| format!("could not retire {} (is the game still running?)", e.file))?;
+    }
     Ok(())
 }
 
@@ -553,7 +594,7 @@ mod tests {
             download(&dir, "sodium", "sodium-new.jar"),
             download(&dir, "lithium", "lithium-new.jar"),
         ];
-        apply(&dir, "1.21.1", false, true, &downloads).unwrap();
+        apply(&dir, "1.21.1", false, true, false, &downloads).unwrap();
         assert!(mods.join("sodium-new.jar").exists());
         assert!(!mods.join("sodium.jar").exists());
         assert!(dir.join("mods-replaced/sodium.jar").exists());
@@ -570,10 +611,10 @@ mod tests {
         let dir = temp("shaders");
         let mods = dir.join("mods");
         let iris = [download(&dir, "iris", "iris-a.jar")];
-        apply(&dir, "1.21.1", true, true, &iris).unwrap();
-        apply(&dir, "1.21.1", false, true, &[download(&dir, "sodium", "s.jar")]).unwrap();
+        apply(&dir, "1.21.1", true, true, false, &iris).unwrap();
+        apply(&dir, "1.21.1", false, true, false, &[download(&dir, "sodium", "s.jar")]).unwrap();
         assert!(mods.join("iris-a.jar.disabled").exists());
-        apply(&dir, "1.21.1", true, true, &iris).unwrap();
+        apply(&dir, "1.21.1", true, true, false, &iris).unwrap();
         assert!(mods.join("iris-a.jar").exists());
         assert!(!mods.join("iris-a.jar.disabled").exists());
         fs::remove_dir_all(dir).unwrap();
@@ -612,10 +653,28 @@ mod tests {
     #[test]
     fn versions_without_boost_builds_are_a_clean_noop() {
         let dir = temp("noop-189");
-        let entries = install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false).unwrap();
+        let entries = install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false, false).unwrap();
         assert!(entries.is_empty(), "1.8.9 has no stack builds: {entries:?}");
         assert!(dir.join(MANIFEST).is_file());
         assert!(is_current(&dir, "1.8.9", false));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn closed_ecosystem_retires_stray_jars() {
+        let dir = temp("closed");
+        let mods = dir.join("mods");
+        jar(&mods.join("glide.jar"), "glide");
+        jar(&mods.join("stray.jar"), "stray");
+        // carbon profile, 1.8.9: empty stack -> every non-core jar gets retired
+        install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false, true).unwrap();
+        assert!(!mods.join("stray.jar").exists());
+        assert!(dir.join("mods-retired/stray.jar").exists());
+        assert!(mods.join("glide.jar").exists(), "core jar must survive");
+        // up-to-date-manifest path must still prune strays added later
+        jar(&mods.join("stray2.jar"), "stray2");
+        install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false, true).unwrap();
+        assert!(!mods.join("stray2.jar").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 }

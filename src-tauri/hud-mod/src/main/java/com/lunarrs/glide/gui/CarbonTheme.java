@@ -5,11 +5,11 @@ import net.minecraft.client.gui.DrawContext;
 /** Carbon drawing primitives built from DrawContext fills: no textures, and
  *  the corner curves are computed once instead of every frame. */
 public final class CarbonTheme {
-    // Jett restyle: matte black, semi-transparent panels, teal accent.
-    public static final int PANEL = 0xC80A0B0D;
-    public static final int RAIL = 0xE608090B;
-    public static final int CARD = 0xD613151A;
-    public static final int CARD_HOV = 0xD61B1F27;
+    // Jett restyle + glass pass: matte black, see-through panels, teal accent.
+    public static final int PANEL = 0x9E0A0B0D;
+    public static final int RAIL = 0xC008090B;
+    public static final int CARD = 0xB013151A;
+    public static final int CARD_HOV = 0xB81B1F27;
     public static final int HAIR = 0x26FFFFFF;
     public static final int TEXT = 0xFFE8ECF2;
     public static final int MUTED = 0xFF8A93A1;

@@ -15,9 +15,9 @@ import net.minecraft.network.chat.Component;
  *  Jett restyle: dark translucent panel, teal accent, hover fill on the
  *  row under the mouse, diamond mark above the CARBON title. */
 public class Glide26Screen extends Screen {
-    private static final int PANEL = 0xC80A0B0D;
-    private static final int CARD = 0xD613151A;
-    private static final int HOVER = 0xD61B1F27;
+    private static final int PANEL = 0x9E0A0B0D;
+    private static final int CARD = 0xB013151A;
+    private static final int HOVER = 0xB81B1F27;
     private static final int TEXT = 0xFFE8ECF2;
     private static final int MUTED = 0xFF7F8896;
     private static final int ACCENT = 0xFF3EE6C4;
@@ -39,7 +39,7 @@ public class Glide26Screen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Font font = Minecraft.getInstance().font;
-        g.fill(0, 0, width, height, 0x78000000);
+        g.fill(0, 0, width, height, 0x50000000);
         int x = panelX(), y = panelY();
         g.fill(x, y, x + 280, y + 310, PANEL);
         // tiny diamond mark above the title

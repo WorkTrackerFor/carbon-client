@@ -15,9 +15,9 @@ import java.io.IOException;
  * buttonList/actionPerformed flow.
  */
 public class GlideGui189 extends GuiScreen {
-    static final int PANEL = 0xC80A0B0D;
-    static final int CARD = 0xD613151A;
-    static final int CARD_HOV = 0xD61B1F27;
+    static final int PANEL = 0x9E0A0B0D;
+    static final int CARD = 0xB013151A;
+    static final int CARD_HOV = 0xB81B1F27;
     static final int ACCENT = 0xFF3EE6C4;
     static final int TEXT = 0xFFE8ECF2;
     static final int MUTED = 0xFF7F8896;

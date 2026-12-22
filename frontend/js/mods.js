@@ -196,7 +196,7 @@ export function initMods() {
   $("preset-btn").onclick = async () => {
     if (!S.currentId) return toast("Select a profile first");
     try {
-      await invoke("install_preset", { id: S.currentId, shaders: !!$("home-shaders")?.checked });
+      await invoke("install_preset", { id: S.currentId, shaders: !!$("home-shaders")?.checked, carbon: false });
       S.modsKind = "mods";
       $("mods-kind").value = "mods";
       renderMods();

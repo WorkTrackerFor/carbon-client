@@ -63,9 +63,10 @@ pub fn create_instance(
     name: String,
     mc_version: String,
     loader: String,
+    carbon: bool,
 ) -> Result<InstanceStore, String> {
     let e = engine(&state);
-    e.create_instance(&id, &name, &mc_version, Loader::from_str(&loader))
+    e.create_instance(&id, &name, &mc_version, Loader::from_str(&loader), carbon)
         .map_err(|e| e.to_string())?;
     Ok(e.load_store())
 }
@@ -271,6 +272,7 @@ pub async fn install_preset(
     state: State<'_, AppState>,
     id: String,
     shaders: bool,
+    carbon: bool,
 ) -> Result<Vec<mods::ModEntry>, String> {
     let data_dir = state.engine.data_dir.clone();
     let mc_dir = state.engine.mc_dir.clone();
@@ -283,6 +285,7 @@ pub async fn install_preset(
             &inst.mc_version,
             &inst.loader,
             shaders,
+            carbon || inst.carbon,
         )
         .map_err(|e| e.to_string())
     })
@@ -382,7 +385,7 @@ fn launch_blocking(
             eprintln!("[carbon] asset repair failed: {err}");
         }
         // A failed boost never blocks the launch; it is retried next time.
-        if settings.auto_fps_boost && inst.loader == "fabric" {
+        if settings.auto_fps_boost || inst.carbon {
             let log = |line: String| {
                 let _ = app.emit("log-line", json!({ "pid": 0, "line": line }));
             };
@@ -393,6 +396,7 @@ fn launch_blocking(
                 &inst.mc_version,
                 &inst.loader,
                 shaders,
+                inst.carbon,
             ) {
                 log(format!("[launcher] Carbon Boost skipped: {err}"));
             }

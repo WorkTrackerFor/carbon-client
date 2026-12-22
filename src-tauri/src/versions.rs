@@ -69,6 +69,7 @@ mod tests {
             mem_mb: 4096,
             java_path: None,
             shaders_enabled: false,
+            carbon: false,
         };
         let session = SessionInfo::offline("Dev");
         let plan = crate::launcher::build_plan(

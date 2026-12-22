@@ -22,6 +22,7 @@ export function renderInstances() {
           <span class="tag">${esc(i.mc_version)}</span>
           <span class="tag">${esc(i.loader)}</span>
           <span class="tag">${i.mem_mb ? i.mem_mb + " MB" : "auto RAM"}</span>
+          ${i.carbon ? `<span class="tag" style="color:var(--accent,#3EE6C4)">Carbon · locked</span>` : ""}
         </div>
       </div>`;
     const play = document.createElement("button");
@@ -67,22 +68,23 @@ export function initInstances() {
     if (!id) return toast("Enter a valid folder ID (letters, numbers, hyphens)");
     const loader = $("ni-loader").value;
     const setup = $("ni-setup")?.value || "carbon";
+    const carbon = setup === "carbon" && loader !== "vanilla";
     try {
       S.state.store = await invoke("create_instance", {
         id,
         name: $("ni-name").value.trim() || id,
         mcVersion: $("ni-mcver").value || "1.21.1",
         loader,
+        carbon,
       });
       S.currentId = id;
       $("ni-id").value = "";
       $("ni-name").value = "";
       $("new-inst-drawer")?.classList.add("hidden");
-      const carbon = setup === "carbon" && loader !== "vanilla";
       if (carbon) {
         toast(`Setting up Carbon Client on ${id}...`);
         try {
-          await invoke("install_preset", { id, shaders: !!$("home-shaders")?.checked });
+          await invoke("install_preset", { id, shaders: !!$("home-shaders")?.checked, carbon: true });
         } catch (e) {
           toast("Carbon Boost: " + e);
         }

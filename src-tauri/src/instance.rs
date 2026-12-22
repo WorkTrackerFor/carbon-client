@@ -43,6 +43,10 @@ pub struct Instance {
     pub java_path: Option<String>,
     #[serde(default)]
     pub shaders_enabled: bool,
+    /// Lunar-style closed ecosystem: Carbon-managed profile — only the
+    /// manifest stack (plus the GLIDE core jar) may live in mods/.
+    #[serde(default)]
+    pub carbon: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -297,6 +301,7 @@ impl Engine {
         name: &str,
         mc_version: &str,
         loader: Loader,
+        carbon: bool,
     ) -> Result<Instance> {
         let mut store = self.load_store();
         if store.instances.iter().any(|i| i.id == id) {
@@ -310,6 +315,7 @@ impl Engine {
             mem_mb: 0,
             java_path: None,
             shaders_enabled: false,
+            carbon,
         };
         let gd = self.game_dir(id);
         for sub in [

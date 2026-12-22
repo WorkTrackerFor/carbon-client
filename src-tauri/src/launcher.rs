@@ -892,7 +892,9 @@ pub fn spawn(plan: &LaunchPlan) -> Result<(u32, Receiver<String>)> {
         .current_dir(&plan.game_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let child = cmd.spawn()?;
+    let child = cmd
+        .spawn()
+        .with_context(|| format!("failed to start java: {}", plan.java))?;
     let pid = child.id();
     set_priority_high(pid);
     let warm = plan.warm_jars.clone();
@@ -1052,6 +1054,7 @@ mod dbg_args_tests {
             mem_mb: 4096,
             java_path: None,
             shaders_enabled: false,
+            carbon: false,
         };
         let plan = build_plan(&engine, &inst, &SessionInfo::offline("goku"), 4096, FlagPreset::Performance, 1280, 720, None).unwrap();
         let joined = plan.args.join(" ");
