@@ -1,0 +1,115 @@
+//! Carbon icon generator — pure Rust, no external art.
+//! Renders the Jett mark: angular square "C" monogram (teal, open right)
+//! with a teal diamond core, on matte black. 4x supersampling, then writes
+//! src-tauri/icons/icon.png (512) and icon.ico (16..256, PNG entries).
+
+use image::{ImageBuffer, Rgba};
+use std::io::Write;
+
+const TEAL: [u8; 4] = [0x3E, 0xE6, 0xC4, 0xFF];
+const BLACK: [u8; 4] = [0x0A, 0x0B, 0x0D, 0xFF];
+
+fn diamond(img: &mut ImageBuffer<Rgba<u8>, Vec<u8>>, cx: f64, cy: f64, r: f64, color: [u8; 4]) {
+    let (w, h) = img.dimensions();
+    for y in 0..h {
+        for x in 0..w {
+            let dx = (x as f64 + 0.5 - cx) / r;
+            let dy = (y as f64 + 0.5 - cy) / r;
+            if dx.abs() + dy.abs() <= 1.0 {
+                img.put_pixel(x, y, Rgba(color));
+            }
+        }
+    }
+}
+
+fn fill_rect(img: &mut ImageBuffer<Rgba<u8>, Vec<u8>>, x0: i64, y0: i64, x1: i64, y1: i64, color: [u8; 4]) {
+    let (w, h) = img.dimensions();
+    for y in y0.max(0)..y1.min(h as i64) {
+        for x in x0.max(0)..x1.min(w as i64) {
+            img.put_pixel(x as u32, y as u32, Rgba(color));
+        }
+    }
+}
+
+fn render(size: u32) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
+    const SS: u32 = 4; // supersample factor
+    let big = size * SS;
+    let mut img = ImageBuffer::from_pixel(big, big, Rgba(BLACK));
+    let c = big as f64 / 2.0;
+    // Angular square "C": left bar + top bar + bottom bar, open on the right.
+    let r = big as f64 * 0.42;
+    let t = (r / 4.0).ceil();
+    let left = c - r;
+    let right = c + r;
+    let top = c - r;
+    let bottom = c + r;
+    fill_rect(&mut img, left as i64, top as i64, (left + t + 1.0) as i64, (bottom + 1.0) as i64, TEAL);
+    fill_rect(&mut img, left as i64, top as i64, (right + 1.0) as i64, (top + t + 1.0) as i64, TEAL);
+    fill_rect(&mut img, left as i64, (bottom - t) as i64, (right + 1.0) as i64, (bottom + 1.0) as i64, TEAL);
+    // Diamond core.
+    diamond(&mut img, c, c, r / 3.0, TEAL);
+
+    let mut out = ImageBuffer::new(size, size);
+    for y in 0..size {
+        for x in 0..size {
+            let mut acc = [0u32; 4];
+            for sy in 0..SS {
+                for sx in 0..SS {
+                    let p = img.get_pixel(x * SS + sx, y * SS + sy);
+                    for i in 0..4 {
+                        acc[i] += p.0[i] as u32;
+                    }
+                }
+            }
+            let n = (SS * SS) as u32;
+            let px: [u8; 4] = acc.iter().map(|v| (v / n) as u8).collect::<Vec<u8>>().try_into().unwrap();
+            out.put_pixel(x, y, Rgba(px));
+        }
+    }
+    out
+}
+
+fn png_bytes(img: &ImageBuffer<Rgba<u8>, Vec<u8>>) -> Vec<u8> {
+    let mut buf = Vec::new();
+    let mut cur = std::io::Cursor::new(&mut buf);
+    img.write_to(&mut cur, image::ImageFormat::Png).unwrap();
+    buf
+}
+
+/// Minimal ICO container: ICONDIR + entries + PNG blobs.
+fn ico(entries: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(&0u16.to_le_bytes()); // reserved
+    out.extend_from_slice(&1u16.to_le_bytes()); // type: icon
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * entries.len() as u32;
+    for (size, data) in entries {
+        let dim = if *size >= 256 { 0u8 } else { *size as u8 }; // 0 means 256
+        out.push(dim); // width
+        out.push(dim); // height
+        out.push(0); // palette
+        out.push(0); // reserved
+        out.extend_from_slice(&1u16.to_le_bytes()); // planes
+        out.extend_from_slice(&32u16.to_le_bytes()); // bpp
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset += data.len() as u32;
+    }
+    for (_, data) in entries {
+        out.extend_from_slice(data);
+    }
+    out
+}
+
+fn main() {
+    let icons_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/icons");
+    let png512 = png_bytes(&render(512));
+    std::fs::write(icons_dir.join("icon.png"), &png512).unwrap();
+    std::fs::write(icons_dir.join("app-icon.png"), &png512).unwrap();
+    let entries: Vec<(u32, Vec<u8>)> = [16u32, 24, 32, 48, 64, 128, 256]
+        .iter()
+        .map(|s| (*s, png_bytes(&render(*s))))
+        .collect();
+    std::fs::write(icons_dir.join("icon.ico"), ico(&entries)).unwrap();
+    println!("wrote icon.png + icon.ico to {}", icons_dir.display());
+}

@@ -1,0 +1,13 @@
+# build artifacts
+target/
+dist/
+.gradle/
+**/build/
+**/run/
+node_modules/
+
+# editor / OS
+.idea/
+.vscode/
+*.log
+Thumbs.db

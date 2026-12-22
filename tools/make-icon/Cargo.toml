@@ -1,0 +1,8 @@
+[package]
+name = "make-icon"
+version = "0.1.0"
+edition = "2021"
+description = "Generates Carbon's diamond app icons (PNG + ICO) in pure Rust"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }

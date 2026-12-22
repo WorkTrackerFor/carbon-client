@@ -1,0 +1,35 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.1'
+}
+
+version = '1.4.0'
+group = 'com.lunarrs'
+base { archivesName = 'glide-26.3-fabric' }
+
+// Minecraft 26.x is unobfuscated (Mojang names) and needs Java 25 + Gradle 9.4+.
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:26.3"
+    // unobfuscated loom: plain implementation, no remap (see Fabric 26.1 notes)
+    implementation "net.fabricmc:fabric-loader:0.20.1"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

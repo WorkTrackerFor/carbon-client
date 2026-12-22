@@ -1,0 +1,33 @@
+{
+  "required": true,
+  "package": "com.lunarrs.glide.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GlideMixin",
+    "MouseMixin",
+    "AttackMixin",
+    "HurtCamMixin",
+    "VignetteMixin",
+    "CrosshairMixin",
+    "OldAnimationsMixin",
+    "SwingMixin",
+    "SaturationMixin",
+    "CarbonLiteMixin",
+    "TitleMixin",
+    "LoadingMixin",
+    "ScreenBackdropMixin",
+    "SquareButtonMixin",
+    "SimpleOptionAccessor",
+    "ZoomMixin",
+    "EntityCullMixin",
+    "ParticleCullMixin",
+    "FogMixin",
+    "CloudsMixin",
+    "LowFireMixin",
+    "UnfocusedFpsMixin",
+    "AutoTuneTickMixin",
+    "AutoTuneFrameMixin",
+    "AutoTuneWeatherMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,207 @@
+package com.lunarrs.glide189;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * GLIDE core for 1.8.9 (Forge). Same glide.json as the modern ports.
+ * 1.8.9 has native 1.7/1.8 feel already, so oldAnimations is a no-op here;
+ * the valuable toggles are HUD modules, CPS/keystrokes, FOV/zoom,
+ * fullbright, vignette/crosshair/damage tint and toggle sprint.
+ */
+@Mod(modid = "glide", name = "GLIDE 1.8.9", version = "1.4.0", clientSideOnly = true)
+public class Glide189 {
+    private static final long[] leftClicks = new long[4096];
+    private static final long[] rightClicks = new long[4096];
+    private static int leftHead, rightHead;
+    private static boolean prevLmb, prevRmb, prevMenu;
+    private static long frames, windowStart = System.nanoTime();
+    private static int fps;
+    private static Float origFov, origGamma;
+    private final CarbonLitePass carbonLite = new CarbonLitePass();
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        State189.load(Loader.instance().getConfigDir());
+        MinecraftForge.EVENT_BUS.register(this);
+        FMLCommonHandler.instance().bus().register(this);
+    }
+
+    public static void recordClick(boolean left) {
+        long now = System.nanoTime();
+        if (left) { leftClicks[leftHead & 4095] = now; leftHead++; }
+        else { rightClicks[rightHead & 4095] = now; rightHead++; }
+    }
+
+    public static int cps(boolean left) {
+        long[] ring = left ? leftClicks : rightClicks;
+        int head = left ? leftHead : rightHead;
+        long cutoff = System.nanoTime() - 1_000_000_000L;
+        int n = 0;
+        for (int i = Math.max(0, head - 4096); i < head; i++)
+            if (ring[i & 4095] >= cutoff) n++;
+        return n;
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.thePlayer == null) return;
+        State189 cfg = State189.CURRENT;
+        if (!cfg.enabled) return;
+
+        // menu key (LWJGL2 codes; config stores the same numbers as GLFW for our keys)
+        boolean menu = Keyboard.isKeyDown(toLwjglKey(cfg.menuKey));
+        if (menu && !prevMenu && mc.currentScreen == null)
+            mc.displayGuiScreen(new GlideGui189());
+        prevMenu = menu;
+
+        // CPS by edge polling (subset port; frame-rate bound)
+        boolean lmb = Mouse.isButtonDown(0), rmb = Mouse.isButtonDown(1);
+        if (lmb && !prevLmb && mc.currentScreen == null) recordClick(true);
+        if (rmb && !prevRmb && mc.currentScreen == null) recordClick(false);
+        prevLmb = lmb; prevRmb = rmb;
+
+        GameSettings gs = mc.gameSettings;
+        boolean zoomHeld = cfg.on("zoom") && Keyboard.isKeyDown(Keyboard.KEY_C);
+        if (!zoomHeld && !cfg.on("fovChanger")) {
+            origFov = gs.fovSetting;
+        } else {
+            if (origFov == null) origFov = gs.fovSetting;
+            gs.fovSetting = zoomHeld
+                    ? (float) cfg.setting("zoom", "zoomFov", 25)
+                    : (float) cfg.setting("fovChanger", "fov", 90);
+        }
+        if (!cfg.on("fullbright")) origGamma = gs.gammaSetting;
+        else gs.gammaSetting = 15.0f;
+
+        if (cfg.on("toggleSprint") && gs.keyBindForward.isKeyDown()
+                && !gs.keyBindSneak.isKeyDown() && mc.thePlayer.getFoodStats().getFoodLevel() > 6)
+            mc.thePlayer.setSprinting(true);
+    }
+
+    /** End of EntityRenderer.renderWorld: CarbonLite screen-space post pass. */
+    @SubscribeEvent
+    public void onRenderWorldLast(RenderWorldLastEvent e) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) return;
+        carbonLite.renderWorldLast(mc, e.partialTicks);
+    }
+
+    @SubscribeEvent
+    public void onOverlayPre(RenderGameOverlayEvent.Pre e) {
+        State189 cfg = State189.CURRENT;
+        if (!cfg.enabled) return;
+        // NOTE: 1.8.9 Forge has no VIGNETTE overlay element (added in 1.9+),
+        // so the vignette toggle is a no-op on this port by design.
+        if (e.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS && cfg.on("crosshair"))
+            e.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public void onOverlay(RenderGameOverlayEvent.Post e) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.thePlayer == null) return;
+        State189 cfg = State189.CURRENT;
+        if (!cfg.enabled) return;
+
+        frames++;
+        long now = System.nanoTime();
+        if (now - windowStart >= 250_000_000L) {
+            fps = (int) (frames * 1e9 / (now - windowStart));
+            frames = 0; windowStart = now;
+        }
+        if (e.type != RenderGameOverlayEvent.ElementType.ALL && e.type != RenderGameOverlayEvent.ElementType.TEXT)
+            return;
+
+        ScaledResolution sr = e.resolution;
+        int y = 4;
+        if (cfg.on("fps")) y = line(mc, fps + " fps", y);
+        if (cfg.on("ping")) {
+            Integer ping = null;
+            if (mc.getNetHandler() != null && mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID()) != null)
+                ping = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID()).getResponseTime();
+            y = line(mc, (ping == null ? "--" : String.valueOf(ping)) + " ms", y);
+        }
+        if (cfg.on("coords"))
+            y = line(mc, String.format("%d %d %d", mc.thePlayer.getPosition().getX(),
+                    mc.thePlayer.getPosition().getY(), mc.thePlayer.getPosition().getZ()), y);
+        if (cfg.on("clock"))
+            y = line(mc, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), y);
+        if (cfg.on("cps")) y = line(mc, cps(true) + " | " + cps(false) + " CPS", y);
+        if (cfg.on("keystrokes")) {
+            GameSettings gs = mc.gameSettings;
+            String keys = keyName(gs.keyBindForward) + keyName(gs.keyBindLeft)
+                    + keyName(gs.keyBindBack) + keyName(gs.keyBindRight)
+                    + " " + cps(true) + "/" + cps(false);
+            y = line(mc, keys, y);
+        }
+        if (cfg.on("damageTint")) drawTint(mc, sr, cfg);
+        if (cfg.on("crosshair")) drawCrosshair(mc, sr);
+    }
+
+    private String keyName(KeyBinding kb) {
+        return kb.isKeyDown() ? "[X]" : "[.]";
+    }
+
+    private int line(Minecraft mc, String s, int y) {
+        mc.fontRendererObj.drawStringWithShadow(s, 4, y, 0xFFE8ECF2);
+        return y + 11;
+    }
+
+    private void drawTint(Minecraft mc, ScaledResolution sr, State189 cfg) {
+        float hp = mc.thePlayer.getHealth();
+        float threshold = (float) cfg.setting("damageTint", "threshold", 6);
+        double intensity = cfg.setting("damageTint", "intensity", 0.6);
+        float a = hp >= threshold ? 0f : (1f - hp / threshold) * (float) intensity;
+        if (a <= 0.01f) return;
+        int w = sr.getScaledWidth(), h = sr.getScaledHeight();
+        int alpha = (int) (a * 110);
+        int col = (alpha << 24) | 0xC81E14;
+        int band = 22;
+        Gui.drawRect(0, 0, w, band, col);
+        Gui.drawRect(0, h - band, w, h, col);
+        Gui.drawRect(0, 0, band, h, col);
+        Gui.drawRect(w - band, 0, w, h, col);
+    }
+
+    private void drawCrosshair(Minecraft mc, ScaledResolution sr) {
+        int cx = sr.getScaledWidth() / 2, cy = sr.getScaledHeight() / 2;
+        int gap = 3, size = 5;
+        int col = 0xFFE8ECF2;
+        Gui.drawRect(cx - gap - size, cy, cx - gap, cy + 1, col);
+        Gui.drawRect(cx + gap, cy, cx + gap + size, cy + 1, col);
+        Gui.drawRect(cx, cy - gap - size, cx + 1, cy - gap, col);
+        Gui.drawRect(cx, cy + gap, cx + 1, cy + gap + size, col);
+    }
+
+    /** The config stores GLFW codes; 1.8.9 (LWJGL 2) numbers keys differently. */
+    private static int toLwjglKey(int glfw) {
+        switch (glfw) {
+            case 345: return Keyboard.KEY_RCONTROL;
+            case 260: case 347: return Keyboard.KEY_INSERT;
+            case 96: return Keyboard.KEY_GRAVE;
+            case 298: case 290: return Keyboard.KEY_F9;
+            case 320: return Keyboard.KEY_NUMPAD0;
+            default: return Keyboard.KEY_RSHIFT;
+        }
+    }
+}

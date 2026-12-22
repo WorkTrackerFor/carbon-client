@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.lunarrs.glide26.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "GuiMixin",
+    "MouseMixin",
+    "KeyboardMixin",
+    "GuiAccessorMixin",
+    "CarbonLiteMixin",
+    "PostChainAccessorMixin",
+    "PostPassAccessorMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carbon Client</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- ============ CUSTOM TITLEBAR ============ -->
+  <header id="titlebar" data-tauri-drag-region>
+    <div class="tb-left" data-tauri-drag-region>
+      <svg class="carbon-logo" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="3" width="4.6" height="18" fill="#3ee6c4"/>
+        <rect x="3" y="3" width="18" height="4.6" fill="#3ee6c4"/>
+        <rect x="3" y="16.4" width="18" height="4.6" fill="#3ee6c4"/>
+        <rect x="9.2" y="9.2" width="5.6" height="5.6" transform="rotate(45 12 12)" fill="#3ee6c4" fill-opacity="0.9"/>
+      </svg>
+      <span class="tb-title" data-tauri-drag-region>CARBON</span>
+      <span class="tb-ver" data-tauri-drag-region>CLIENT 0.1.0</span>
+    </div>
+    <div class="tb-right">
+      <button id="win-min" class="winbtn" title="Minimize" aria-label="Minimize">
+        <svg width="11" height="11" viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.4"/></svg>
+      </button>
+      <button id="win-max" class="winbtn" title="Maximize" aria-label="Maximize">
+        <svg width="11" height="11" viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+      <button id="win-close" class="winbtn win-close" title="Close" aria-label="Close">
+        <svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="app-body">
+    <!-- ============ LEFT SIDEBAR ============ -->
+    <aside id="sidebar">
+      <nav class="side-nav">
+        <button class="navbtn active" data-view="home">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Play</span>
+        </button>
+        <button class="navbtn" data-view="instances">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          <span>Profiles</span>
+        </button>
+        <button class="navbtn" data-view="modules">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="#0e1218"/><circle cx="15" cy="12" r="2" fill="#0e1218"/><circle cx="10" cy="18" r="2" fill="#0e1218"/></svg>
+          <span>Modules</span>
+        </button>
+        <button class="navbtn" data-view="servers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6"/><rect x="3" y="14" width="18" height="6"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="7" y1="17" x2="7.01" y2="17"/></svg>
+          <span>Servers</span>
+        </button>
+        <button class="navbtn" data-view="settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51H21a2 2 0 1 1 0 4h-.09c-.62.25-1.01.85-1.01 1.51z"/></svg>
+          <span>Settings</span>
+        </button>
+        <button class="navbtn" data-view="logs">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span>Logs</span>
+        </button>
+      </nav>
+
+      <div class="side-footer">
+        <div class="sys-stats">
+          <span id="java-status" class="stat-pill">Java...</span>
+          <span id="ram-status" class="stat-pill">-- GB</span>
+        </div>
+        <button id="account-trigger" class="account-card" title="Manage accounts & username">
+          <div id="acct-avatar" class="avatar">P</div>
+          <div class="acct-info">
+            <div id="acct-name" class="acct-name">Set username</div>
+            <div id="acct-badge" class="acct-badge offline"><span class="dot"></span> Offline</div>
+          </div>
+          <svg class="acct-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <main id="content">
+      <!-- ====== PLAY / HOME ====== -->
+      <section id="view-home" class="view">
+        <div class="hero-banner">
+          <div class="hero-weave"></div>
+          <div class="hero-content">
+            <div class="hero-badge"><span class="dot-green"></span> CARBON ENGINE</div>
+            <h1 class="hero-title">Carbon Client</h1>
+            <p class="hero-sub">Lightweight PvP launcher for 1.8.9 through latest. Built in Rust with Carbon modules included and zero bloat.</p>
+            <div class="hero-stats">
+              <div class="hstat">
+                <span class="hstat-k">Active profile</span>
+                <span id="hero-profile" class="hstat-v">None</span>
+              </div>
+              <div class="hstat">
+                <span class="hstat-k">Memory</span>
+                <span id="hero-mem" class="hstat-v">Auto</span>
+              </div>
+              <div class="hstat">
+                <span class="hstat-k">Account</span>
+                <button id="hero-account-btn" class="hstat-link">Set username</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="home-columns">
+          <!-- quick version install -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Versions</h2>
+              <label class="check"><input type="checkbox" id="ver-snapshots" /> Snapshots</label>
+            </div>
+            <div class="quick-picks" id="quick-picks"></div>
+            <div class="field-row">
+              <div class="field grow">
+                <label for="ver-select">Version</label>
+                <select id="ver-select"></select>
+              </div>
+              <div class="field" style="width:140px">
+                <label for="ver-loader">Loader</label>
+                <select id="ver-loader">
+                  <option value="vanilla">Vanilla</option>
+                  <option value="fabric" selected>Fabric</option>
+                  <option value="forge">Forge (1.8.9)</option>
+                  <option value="neoforge">NeoForge</option>
+                </select>
+              </div>
+              <button id="ver-install" class="btn-outline" style="align-self:end;height:34px">Install</button>
+            </div>
+            <div class="progress"><div id="ver-bar" class="progress-fill"></div></div>
+            <div id="ver-status" class="status-line"></div>
+          </div>
+
+          <!-- concise changelog / status -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Updates</h2>
+              <span class="tag">v0.1.0</span>
+            </div>
+            <div class="changelog">
+              <div class="logrow"><span class="chip changed">UI</span> Jett restyle: matte black, semi-transparent panels, square corners, diamond logo (launcher + in-game)</div>
+              <div class="logrow"><span class="chip added">New</span> CarbonLite shader — low-end one-pass grade, night-vision safe, PvP clean (Render module)</div>
+              <div class="logrow"><span class="chip added">New</span> CarbonBoost Autotune — Carbon's own self-tuning perf mod (Right-Shift menu, config/glide.json)</div>
+              <div class="logrow"><span class="chip fixed">Fix</span> No-sound bug: asset index now saved + repaired before launch</div>
+              <div class="logrow"><span class="chip fixed">Fix</span> In-game username: real profile name online, chosen name offline</div>
+              <div class="logrow"><span class="chip added">New</span> Real Microsoft XBL / XSTS auth with Entra client-ID override</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fast Client style docked launch bar -->
+        <div class="launch-dock">
+          <div class="dock-left">
+            <div class="field compact">
+              <label for="home-instance">Profile</label>
+              <select id="home-instance"></select>
+            </div>
+            <div class="field compact quick-user-wrap">
+              <label for="quick-username">Username</label>
+              <div class="inline-input">
+                <input id="quick-username" type="text" maxlength="16" placeholder="Offline username" />
+                <button id="quick-username-save" class="btn-mini" title="Save &amp; switch to this offline username">Set</button>
+              </div>
+            </div>
+          </div>
+          <div class="dock-right">
+            <div id="play-status" class="dock-status"></div>
+            <button id="play-btn" class="play-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span id="play-btn-label">Play</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== PROFILES / INSTANCES ====== -->
+      <section id="view-instances" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h1>Profiles</h1>
+            <p class="muted">Isolated game directories for each version and loader.</p>
+          </div>
+          <button id="new-inst-toggle" class="btn-primary">+ New profile</button>
+        </div>
+
+        <div id="new-inst-drawer" class="card hidden">
+          <div class="card-head"><h2>Create profile</h2></div>
+          <div class="field-row">
+            <div class="field"><label for="ni-id">Folder ID</label><input id="ni-id" placeholder="e.g. pvp-121" /></div>
+            <div class="field"><label for="ni-name">Display name</label><input id="ni-name" placeholder="e.g. PvP 1.21.1" /></div>
+            <div class="field"><label for="ni-mcver">Minecraft</label><select id="ni-mcver"></select></div>
+            <div class="field"><label for="ni-loader">Loader</label>
+              <select id="ni-loader">
+                <option value="vanilla">Vanilla</option>
+                <option value="fabric" selected>Fabric</option>
+                <option value="forge">Forge (1.8.9)</option>
+                <option value="neoforge">NeoForge</option>
+              </select>
+            </div>
+            <button id="ni-create" class="btn-primary" style="align-self:end;height:34px">Create &amp; Play</button>
+          </div>
+        </div>
+
+        <div class="split-2">
+          <div class="col">
+            <div class="section-label">Your profiles</div>
+            <div id="instance-list" class="list"></div>
+          </div>
+          <div class="col">
+            <div class="row between">
+              <div class="section-label">Files &mdash; <span id="mods-instance-label">none</span></div>
+              <div class="row">
+                <select id="mods-kind" class="sm">
+                  <option value="mods">mods</option>
+                  <option value="shaderpacks">shaderpacks</option>
+                  <option value="resourcepacks">resourcepacks</option>
+                  <option value="config">config</option>
+                </select>
+                <button id="preset-btn" class="btn-accent-soft" title="Install the Carbon Boost mod stack (Sodium, Lithium and more; Iris if shaders are on)">Performance preset</button>
+              </div>
+            </div>
+            <div id="mod-list" class="list"></div>
+            <div id="hud-out" class="muted hint">Drag and drop .jar or .zip files anywhere on the file list to add them.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== MODULES (Fast / Soar card grid) ====== -->
+      <section id="view-modules" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h1>Carbon Modules</h1>
+            <p class="muted">Configure HUD, render, and player modules for <b id="modules-inst-name">selected profile</b>. Saves to <code>config/glide.json</code>.</p>
+          </div>
+          <button id="hud-export" class="btn-primary">Save config</button>
+        </div>
+
+        <div class="mod-toolbar">
+          <input id="mod-search" type="search" placeholder="Search modules..." />
+          <div class="seg-group" id="mod-cats">
+            <button class="seg active" data-cat="All">All</button>
+            <button class="seg" data-cat="HUD">HUD</button>
+            <button class="seg" data-cat="Render">Render</button>
+            <button class="seg" data-cat="Player">Player</button>
+            <button class="seg" data-cat="Performance">Performance</button>
+          </div>
+          <div class="spacer"></div>
+          <select id="hud-preset" class="sm" title="Apply preset">
+            <option value="">Custom preset</option>
+            <option value="pvp">PvP preset</option>
+            <option value="fps">FPS preset</option>
+            <option value="clean">Clean preset</option>
+            <option value="streamer">Streamer preset</option>
+          </select>
+          <select id="hud-menukey" class="sm" title="In-game menu key">
+            <option value="344" selected>Menu: Right Shift</option>
+            <option value="345">Menu: Right Ctrl</option>
+            <option value="260">Menu: Insert</option>
+            <option value="96">Menu: Backquote</option>
+            <option value="298">Menu: F9</option>
+            <option value="320">Menu: Numpad 0</option>
+          </select>
+          <input id="hud-refresh" class="sm" type="number" value="250" min="50" max="2000" step="50" style="width:76px" title="HUD refresh interval (ms)" />
+        </div>
+
+        <div id="module-grid" class="module-grid"></div>
+        <div id="mod-save-msg" class="muted hint"></div>
+      </section>
+
+      <!-- ====== SERVERS ====== -->
+      <section id="view-servers" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h1>Servers</h1>
+            <p class="muted">Download server jars and browse Hangar plugins.</p>
+          </div>
+        </div>
+        <div class="split-2">
+          <div class="card">
+            <div class="card-head"><h2>Server jar</h2></div>
+            <div class="field"><label for="srv-ver">Minecraft version</label><select id="srv-ver"></select></div>
+            <div class="field"><label for="srv-kind">Software</label>
+              <select id="srv-kind">
+                <option value="vanilla">Vanilla</option>
+                <option value="paper" selected>Paper</option>
+                <option value="purpur">Purpur</option>
+                <option value="folia">Folia</option>
+              </select>
+            </div>
+            <button id="srv-install" class="btn-primary">Install server</button>
+            <div class="progress"><div id="srv-bar" class="progress-fill"></div></div>
+            <div id="srv-status" class="status-line"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Hangar plugins</h2>
+              <button id="hangar-refresh" class="btn-outline sm">Browse</button>
+            </div>
+            <div id="hangar-list" class="list"></div>
+            <button id="hangar-more" class="btn-outline sm" style="align-self:start">Load more</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== SETTINGS ====== -->
+      <section id="view-settings" class="view hidden">
+        <div class="view-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="muted">Memory, Java runtime, performance flags, and launcher preferences.</p>
+          </div>
+          <button id="settings-save" class="btn-primary">Save settings</button>
+        </div>
+
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-head"><h2>Performance &amp; JVM</h2></div>
+            <div class="field">
+              <div class="row between"><label for="home-mem">Allocated memory</label><span id="mem-label" class="tag">Auto</span></div>
+              <input type="range" id="home-mem" min="0" max="16384" step="512" />
+              <div id="home-meta" class="muted hint"></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label for="home-java">Java runtime</label><select id="home-java"></select></div>
+              <div class="field"><label for="home-preset">JVM preset</label>
+                <select id="home-preset">
+                  <option value="performance">Carbon / GLIDE Performance (G1 tuned)</option>
+                  <option value="safe">Safe (minimal flags)</option>
+                </select>
+              </div>
+            </div>
+            <label class="switch-row">
+              <span>Enable Shaders (Iris). Shader packs cost a lot of FPS</span>
+              <input type="checkbox" id="home-shaders" class="switch" />
+            </label>
+            <label class="switch-row">
+              <span>Install FPS mods automatically on Fabric launch</span>
+              <input type="checkbox" id="set-auto-boost" class="switch" checked />
+            </label>
+            <button id="ultra-options-btn" class="btn-outline" title="Lowers clouds, particles, entity distance and other video settings. Keeps a copy as options.txt.before-ultra">Apply Ultra FPS video settings</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Window &amp; Account</h2></div>
+            <div class="field-row">
+              <div class="field"><label for="set-width">Game width</label><input id="set-width" type="number" min="640" max="3840" value="1280" /></div>
+              <div class="field"><label for="set-height">Game height</label><input id="set-height" type="number" min="480" max="2160" value="720" /></div>
+            </div>
+            <div class="field">
+              <label for="set-client-id">Microsoft Azure Client ID (optional)</label>
+              <input id="set-client-id" type="text" placeholder="Leave blank to use default or CARBON_MS_CLIENT_ID" />
+              <span class="muted hint">Required for device-code sign-in if Microsoft blocks the legacy client ID. Enable "Allow public client flows" in Azure.</span>
+            </div>
+            <div class="row">
+              <button id="open-data-btn" class="btn-outline">Open data folder</button>
+              <button id="settings-accounts-btn" class="btn-outline">Manage accounts</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====== LOGS ====== -->
+      <section id="view-logs" class="view hidden">
+        <div class="logbar">
+          <h1>Logs</h1>
+          <span id="log-pid" class="tag">idle</span>
+          <div class="spacer"></div>
+          <label class="check"><input type="checkbox" id="log-autoscroll" checked /> Autoscroll</label>
+          <button id="log-clear" class="btn-outline sm">Clear</button>
+        </div>
+        <pre id="log-view"></pre>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ ACCOUNTS MODAL ============ -->
+<div id="accounts-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Accounts</h2>
+      <button id="acct-modal-close" class="winbtn" aria-label="Close">
+        <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="section-label">Saved accounts</div>
+    <div id="saved-accounts-list" class="acct-list"></div>
+
+    <div class="modal-tabs">
+      <button class="mtab active" data-tab="offline">Offline Username</button>
+      <button class="mtab" data-tab="microsoft">Microsoft Account</button>
+    </div>
+
+    <div id="acct-tab-offline" class="tab-pane">
+      <p class="muted hint" style="margin-top:0">Play offline/cracked servers immediately with any username (3–16 characters, letters, numbers, or underscore).</p>
+      <div class="row" style="margin-top:8px">
+        <input id="modal-offline-name" class="grow" type="text" maxlength="16" placeholder="Enter username..." />
+        <button id="modal-offline-add" class="btn-primary">Add &amp; Use</button>
+      </div>
+      <div id="offline-err" class="err-line"></div>
+    </div>
+
+    <div id="acct-tab-microsoft" class="tab-pane hidden">
+      <p class="muted hint" style="margin-top:0">Sign in with your real Microsoft account that owns Minecraft Java Edition.</p>
+      <div class="field" style="margin-top:8px">
+        <label for="modal-client-id">Azure App Client ID (optional)</label>
+        <input id="modal-client-id" type="text" placeholder="Paste your Azure Application (client) ID if needed" />
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="ms-login-btn" class="btn-primary">Sign in with Microsoft</button>
+        <button id="ms-cancel-btn" class="btn-outline hidden">Cancel</button>
+      </div>
+
+      <div id="ms-device-box" class="device-box hidden">
+        <div class="muted" style="font-size:12px">Enter this code in the browser page that opened:</div>
+        <div class="device-code-row">
+          <code id="ms-user-code">--------</code>
+          <button id="ms-copy-code" class="btn-outline sm">Copy code</button>
+        </div>
+        <div id="ms-uri" class="muted" style="font-size:11px;user-select:text"></div>
+        <div id="ms-poll-status" class="status-line">Waiting for approval...</div>
+      </div>
+      <div id="ms-err" class="err-line"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

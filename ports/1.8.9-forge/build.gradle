@@ -1,0 +1,46 @@
+// GLIDE for Minecraft 1.8.9 (Forge 11.15.1.2318, MCP stable_22, Java 8).
+// IMPORTANT: ForgeGradle 2.1 needs Gradle 2.x/4.x + JDK 8 — it will not run
+// under Gradle 9 / Java 21+. Build with a JDK 8 + Gradle 2.14 distribution:
+//   gradle-2.14\bin\gradle setupDecompWorkspace build
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+version = "1.4.0"
+group = "com.lunarrs"
+archivesBaseName = "glide-1.8.9-forge"
+
+minecraft {
+    version = "1.8.9-11.15.1.2318-1.8.9"
+    runDir = "run"
+    mappings = "stable_22"
+}
+
+// ForgeGradle 2.1 defaults to source 1.6; the mod uses Java 8 syntax.
+sourceCompatibility = JavaVersion.VERSION_1_8
+targetCompatibility = JavaVersion.VERSION_1_8
+
+dependencies {
+    // Gson ships with Minecraft 1.8.9; nothing else required.
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mcversion", project.minecraft.version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+        expand 'version': project.version, 'mcversion': project.minecraft.version
+    }
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}
