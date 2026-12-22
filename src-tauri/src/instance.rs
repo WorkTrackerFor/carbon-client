@@ -228,6 +228,7 @@ pub fn validate_username(name: &str) -> Result<String> {
 
 /// All launcher-owned state lives under %APPDATA%\CarbonClient (or keeps
 /// existing %APPDATA%\LunarRs if already populated so no instances are lost).
+#[derive(Clone)]
 pub struct Engine {
     pub data_dir: PathBuf, // instances.json, settings.json, secrets/, mod-cache/
     pub mc_dir: PathBuf,   // shared vanilla cache: %APPDATA%\.minecraft
@@ -251,36 +252,42 @@ impl Engine {
         fs::create_dir_all(data_dir.join("secrets"))?;
         fs::create_dir_all(data_dir.join("mod-cache"))?;
         fs::create_dir_all(data_dir.join("instances"))?;
-        // first run on a fresh machine: seed the two default Carbon profiles
-        // (closed-ecosystem stacks; GLIDE cores arrive via bundled resources)
+        // Default Carbon profiles: seeded on fresh machines, and re-ensured on
+        // EVERY launch (idempotent) so deletes/clobbers never lose them.
         let store_path = data_dir.join("instances.json");
-        if !store_path.exists() {
-            let seed = InstanceStore {
-                instances: vec![
-                    Instance {
-                        id: "carbon-26.3".into(),
-                        name: "Carbon 26.3".into(),
-                        mc_version: "26.3".into(),
-                        loader: "fabric".into(),
-                        mem_mb: 0,
-                        java_path: None,
-                        shaders_enabled: true,
-                        carbon: true,
-                    },
-                    Instance {
-                        id: "carbon-189".into(),
-                        name: "Carbon 1.8.9".into(),
-                        mc_version: "1.8.9".into(),
-                        loader: "forge".into(),
-                        mem_mb: 0,
-                        java_path: None,
-                        shaders_enabled: false,
-                        carbon: true,
-                    },
-                ],
-                selected: Some("carbon-26.3".into()),
-            };
-            if let Ok(json) = serde_json::to_string_pretty(&seed) {
+        let mut store: InstanceStore = if store_path.exists() {
+            fs::read_to_string(&store_path)
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default()
+        } else {
+            InstanceStore::default()
+        };
+        let defaults = [
+            ("carbon-26.3", "Carbon 26.3", "26.3", "fabric", true),
+            ("carbon-189", "Carbon 1.8.9", "1.8.9", "forge", false),
+        ];
+        let mut added = false;
+        for (id, name, mc, loader, shaders) in defaults {
+            if !store.instances.iter().any(|i| i.id == id) {
+                store.instances.push(Instance {
+                    id: id.to_string(),
+                    name: name.to_string(),
+                    mc_version: mc.to_string(),
+                    loader: loader.to_string(),
+                    mem_mb: 0,
+                    java_path: None,
+                    shaders_enabled: shaders,
+                    carbon: true,
+                });
+                added = true;
+            }
+        }
+        if added && store.selected.is_none() {
+            store.selected = Some("carbon-26.3".to_string());
+        }
+        if added {
+            if let Ok(json) = serde_json::to_string_pretty(&store) {
                 let _ = fs::write(&store_path, json);
             }
         }

@@ -810,7 +810,7 @@ pub fn build_plan(
     vars.insert("user_type".into(), session.account_type.clone());
     vars.insert("clientid".into(), "0".into());
     vars.insert("launcher_name".into(), "CarbonClient".into());
-    vars.insert("launcher_version".into(), "0.3.0".into());
+    vars.insert("launcher_version".into(), "0.3.1".into());
     vars.insert("natives_directory".into(), natives_dir.to_string_lossy().to_string());
     vars.insert("classpath_separator".into(), ";".into());
     vars.insert("version_name".into(), inst.mc_version.clone());

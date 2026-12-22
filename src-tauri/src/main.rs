@@ -59,7 +59,16 @@ fn main() {
             // fresh installs: seed the GLIDE core jars bundled as Tauri
             // resources into mod-cache so ensure_core has something to deploy
             let state = app.state::<AppState>();
-            let cache = state.engine.data_dir.join("mod-cache");
+            let engine = state.engine.clone();
+            // every install gets a playable 1.8.9 PVP target by default
+            if !versions::is_installed(&engine, "1.8.9", "forge") {
+                let e = engine.clone();
+                let h = app.handle().clone();
+                std::thread::spawn(move || {
+                    let _ = versions::install_version(&h, &e, "1.8.9", "forge");
+                });
+            }
+            let cache = engine.data_dir.join("mod-cache");
             if let Ok(res) = app.path().resource_dir() {
                 for name in [
                     "glide.jar",
