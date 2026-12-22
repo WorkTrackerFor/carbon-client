@@ -13,6 +13,7 @@ use commands::AppState;
 use instance::Engine;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use tauri::Manager;
 
 fn main() {
     let engine = Engine::new().expect("cannot create Carbon Client data directory");
@@ -54,6 +55,26 @@ fn main() {
             commands::hangar_install,
             commands::drop_files,
         ])
+        .setup(|app| {
+            // fresh installs: seed the GLIDE core jars bundled as Tauri
+            // resources into mod-cache so ensure_core has something to deploy
+            let state = app.state::<AppState>();
+            let cache = state.engine.data_dir.join("mod-cache");
+            if let Ok(res) = app.path().resource_dir() {
+                for name in [
+                    "glide.jar",
+                    "glide-26.3-fabric.jar",
+                    "glide-1.8.9-forge.jar",
+                ] {
+                    let src = res.join(name);
+                    let dst = cache.join(name);
+                    if src.is_file() && !dst.exists() {
+                        let _ = std::fs::copy(&src, &dst);
+                    }
+                }
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("carbon client runtime error");
 }

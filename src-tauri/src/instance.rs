@@ -251,6 +251,39 @@ impl Engine {
         fs::create_dir_all(data_dir.join("secrets"))?;
         fs::create_dir_all(data_dir.join("mod-cache"))?;
         fs::create_dir_all(data_dir.join("instances"))?;
+        // first run on a fresh machine: seed the two default Carbon profiles
+        // (closed-ecosystem stacks; GLIDE cores arrive via bundled resources)
+        let store_path = data_dir.join("instances.json");
+        if !store_path.exists() {
+            let seed = InstanceStore {
+                instances: vec![
+                    Instance {
+                        id: "carbon-26.3".into(),
+                        name: "Carbon 26.3".into(),
+                        mc_version: "26.3".into(),
+                        loader: "fabric".into(),
+                        mem_mb: 0,
+                        java_path: None,
+                        shaders_enabled: true,
+                        carbon: true,
+                    },
+                    Instance {
+                        id: "carbon-189".into(),
+                        name: "Carbon 1.8.9".into(),
+                        mc_version: "1.8.9".into(),
+                        loader: "forge".into(),
+                        mem_mb: 0,
+                        java_path: None,
+                        shaders_enabled: false,
+                        carbon: true,
+                    },
+                ],
+                selected: Some("carbon-26.3".into()),
+            };
+            if let Ok(json) = serde_json::to_string_pretty(&seed) {
+                let _ = fs::write(&store_path, json);
+            }
+        }
         Ok(Engine { data_dir, mc_dir })
     }
 
