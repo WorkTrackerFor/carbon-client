@@ -454,7 +454,7 @@ fn feature_enabled(name: &str) -> bool {
     name == "has_custom_resolution"
 }
 
-fn maven_to_relpath(name: &str) -> String {
+pub(crate) fn maven_to_relpath(name: &str) -> String {
     // group:artifact:version[@classifier] -> group/artifact/version/artifact-version[-classifier].jar
     let parts: Vec<&str> = name.split(':').collect();
     if parts.len() < 3 {
@@ -647,7 +647,7 @@ fn merge_over(parent: &serde_json::Value, child: &serde_json::Value) -> serde_js
         }
     }
     merged["libraries"] = serde_json::json!(libs);
-    for key in ["mainClass", "minecraftVersion", "logging"] {
+    for key in ["mainClass", "minecraftVersion", "logging", "minecraftArguments"] {
         if let Some(v) = child.get(key) {
             merged[key] = v.clone();
         }

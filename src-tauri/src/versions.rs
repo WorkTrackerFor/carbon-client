@@ -397,6 +397,7 @@ fn install_neoforge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engin
         .context("no Java for NeoForge installer")?;
     emit(app, "neoforge", &format!("running installer {neo_ver}…"), 0, 0);
     let out = std::process::Command::new(&java)
+        .arg("-jar")
         .arg(&installer)
         .args(["--installClient"])
         .current_dir(&engine.mc_dir)
@@ -436,8 +437,9 @@ fn install_forge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, 
         .context("no Java for Forge installer (install Temurin 8)")?;
     emit(app, "forge", &format!("running forge installer {forge_ver}…"), 0, 0);
     let out = std::process::Command::new(&java)
+        .arg("-jar")
         .arg(&installer)
-        .args(["--installClient", &engine.mc_dir.to_string_lossy()])
+        .arg("--extract")
         .current_dir(&engine.mc_dir)
         .output()?;
     let log = format!(
@@ -448,7 +450,35 @@ fn install_forge<R: tauri::Runtime>(app: &tauri::AppHandle<R>, engine: &Engine, 
     if !out.status.success() {
         anyhow::bail!("forge installer failed:\n{log}");
     }
-    emit(app, "forge", &format!("forge {forge_ver} installed"), 1, 1);
+
+    // GUI-less client install: the 1.8.9 installer only writes the profile via
+    // its Swing panel, so take install_profile.json out of the jar ourselves,
+    // re-id it to <mc>-forge, and stage the universal jar at its maven path.
+    let mut zip = zip::ZipArchive::new(fs::File::open(&installer)?)?;
+    let profile: Value = serde_json::from_reader(zip.by_name("install_profile.json")?)?;
+    let vi = profile
+        .get("versionInfo")
+        .context("install_profile.json has no versionInfo")?
+        .as_object()
+        .context("versionInfo is not an object")?
+        .clone();
+    let profile_id = format!("{mc_version}-forge");
+    let mut vi_obj = vi;
+    vi_obj.insert("id".into(), json!(profile_id));
+    let vdir = engine.mc_dir.join("versions").join(&profile_id);
+    fs::create_dir_all(&vdir)?;
+    fs::write(vdir.join(format!("{profile_id}.json")), serde_json::to_string_pretty(&vi_obj)?)?;
+
+    let universal = engine.mc_dir.join(format!("forge-{forge_ver}-universal.jar"));
+    let lib_rel = crate::launcher::maven_to_relpath(&format!("net.minecraftforge:forge:{forge_ver}"));
+    let lib_dst = engine.mc_dir.join("libraries").join(&lib_rel);
+    if universal.is_file() {
+        if let Some(p) = lib_dst.parent() {
+            fs::create_dir_all(p)?;
+        }
+        fs::copy(&universal, &lib_dst)?;
+    }
+    emit(app, "forge", &format!("forge {profile_id} installed"), 1, 1);
     Ok(())
 }
 

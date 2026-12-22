@@ -4,7 +4,6 @@
 //! src-tauri/icons/icon.png (512) and icon.ico (16..256, PNG entries).
 
 use image::{ImageBuffer, Rgba};
-use std::io::Write;
 
 const TEAL: [u8; 4] = [0x3E, 0xE6, 0xC4, 0xFF];
 const BLACK: [u8; 4] = [0x0A, 0x0B, 0x0D, 0xFF];
@@ -22,11 +21,33 @@ fn diamond(img: &mut ImageBuffer<Rgba<u8>, Vec<u8>>, cx: f64, cy: f64, r: f64, c
     }
 }
 
-fn fill_rect(img: &mut ImageBuffer<Rgba<u8>, Vec<u8>>, x0: i64, y0: i64, x1: i64, y1: i64, color: [u8; 4]) {
+fn hex_half(ay: f64, rr: f64) -> f64 {
+    if (rr <= 0.0 || ay >= rr) {
+        return 0.0;
+    }
+    let k = f64::sqrt(3.0) / 2.0;
+    if ay <= rr / 2.0 {
+        k * rr
+    } else {
+        2.0 * k * (rr - ay)
+    }
+}
+
+fn hex_ring(img: &mut ImageBuffer<Rgba<u8>, Vec<u8>>, cx: f64, cy: f64, r: f64, t: f64, color: [u8; 4]) {
     let (w, h) = img.dimensions();
-    for y in y0.max(0)..y1.min(h as i64) {
-        for x in x0.max(0)..x1.min(w as i64) {
-            img.put_pixel(x as u32, y as u32, Rgba(color));
+    let r2 = r - t;
+    for y in 0..h {
+        let ay = (y as f64 + 0.5 - cy).abs();
+        let wo = hex_half(ay, r);
+        if wo <= 0.0 {
+            continue;
+        }
+        let wi = hex_half(ay, r2);
+        for x in 0..w {
+            let ax = (x as f64 + 0.5 - cx).abs();
+            if ax <= wo && ax > wi {
+                img.put_pixel(x, y, Rgba(color));
+            }
         }
     }
 }
@@ -36,17 +57,10 @@ fn render(size: u32) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
     let big = size * SS;
     let mut img = ImageBuffer::from_pixel(big, big, Rgba(BLACK));
     let c = big as f64 / 2.0;
-    // Angular square "C": left bar + top bar + bottom bar, open on the right.
+    // Hexagonal (carbon/benzene) ring + diamond core.
     let r = big as f64 * 0.42;
     let t = (r / 4.0).ceil();
-    let left = c - r;
-    let right = c + r;
-    let top = c - r;
-    let bottom = c + r;
-    fill_rect(&mut img, left as i64, top as i64, (left + t + 1.0) as i64, (bottom + 1.0) as i64, TEAL);
-    fill_rect(&mut img, left as i64, top as i64, (right + 1.0) as i64, (top + t + 1.0) as i64, TEAL);
-    fill_rect(&mut img, left as i64, (bottom - t) as i64, (right + 1.0) as i64, (bottom + 1.0) as i64, TEAL);
-    // Diamond core.
+    hex_ring(&mut img, c, c, r, t, TEAL);
     diamond(&mut img, c, c, r / 3.0, TEAL);
 
     let mut out = ImageBuffer::new(size, size);

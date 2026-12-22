@@ -110,13 +110,27 @@ public final class CarbonTheme {
         }
     }
 
-    /** The Jett mark: an angular square C monogram (left bar + top + bottom, open on the right) with a diamond core at the center. Extent = r. */
+    /** Hexagonal half-width at vertical offset ay for circumradius rr (pointy-top). */
+    private static double hexHalf(double ay, double rr) {
+        if (rr <= 0 || ay >= rr) return 0;
+        double k = Math.sqrt(3.0) / 2.0;
+        return ay <= rr / 2.0 ? k * rr : 2.0 * k * (rr - ay);
+    }
+
+    /** The Jett mark: hexagonal (carbon/benzene) ring with a diamond core at the center. Extent = r. */
     public static void logo(DrawContext ctx, int cx, int cy, int r, int color) {
         int t = Math.max(1, r / 4);
-        int left = cx - r, top = cy - r, right = cx + r, bottom = cy + r;
-        ctx.fill(left, top, left + t, bottom, color);   // left vertical bar
-        ctx.fill(left, top, right, top + t, color);     // top bar
-        ctx.fill(left, bottom - t, right, bottom, color); // bottom bar
+        double r2 = r - t;
+        for (int dy = -r; dy < r; dy++) {
+            double ay = Math.abs(dy + 0.5);
+            double wo = hexHalf(ay, r);
+            double wi = hexHalf(ay, r2);
+            if (wo <= 0) continue;
+            int x0l = (int) Math.ceil(cx - wo), x1l = (int) Math.floor(cx - wi);
+            if (x1l >= x0l) ctx.fill(x0l, cy + dy, x1l + 1, cy + dy + 1, color);
+            int x0r = (int) Math.ceil(cx + wi), x1r = (int) Math.floor(cx + wo);
+            if (x1r >= x0r) ctx.fill(x0r, cy + dy, x1r + 1, cy + dy + 1, color);
+        }
         diamond(ctx, cx, cy, Math.max(1, r / 3), color);  // diamond core
     }
 
