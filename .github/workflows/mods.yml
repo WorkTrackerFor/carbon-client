@@ -1,0 +1,33 @@
+name: Build Carbon mods
+on:
+  push:
+    branches: [carbon-v0.4]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: mods-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Build and collect
+        run: bash tools/ci/build.sh
+      - name: Publish results to ci-out branch
+        if: always()
+        run: bash tools/ci/publish.sh
+        env:
+          TOKEN: ${{ github.token }}

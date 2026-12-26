@@ -1,0 +1,17 @@
+net.minecraft.client.Minecraft
+net.minecraft.client.settings.GameSettings
+net.minecraft.client.gui.GuiScreen
+net.minecraft.client.gui.GuiIngame
+net.minecraft.client.gui.GuiMainMenu
+net.minecraft.client.gui.GuiDownloadTerrain
+net.minecraft.client.gui.GuiScreenWorking
+net.minecraft.client.LoadingScreenRenderer
+net.minecraft.client.renderer.EntityRenderer
+net.minecraft.client.renderer.ItemRenderer
+net.minecraftforge.client.event.EntityViewRenderEvent
+net.minecraftforge.client.event.RenderBlockOverlayEvent
+net.minecraftforge.client.event.GuiScreenEvent
+net.minecraftforge.client.event.GuiOpenEvent
+net.minecraftforge.client.event.FOVUpdateEvent
+net.minecraftforge.client.event.RenderLivingEvent
+net.minecraftforge.event.entity.player.AttackEntityEvent
