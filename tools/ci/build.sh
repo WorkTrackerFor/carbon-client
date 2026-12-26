@@ -45,7 +45,7 @@ api() { # list file, output, java_home, marker class, search root, path filter
   done >"$out"
 }
 api tools/ci/api-263.txt "$OUT/api-263.txt" "$JAVA_HOME_25_X64" net/minecraft/client/gui/GuiGraphicsExtractor.class "$HOME/.gradle/caches/fabric-loom" '.'
-api tools/ci/api-189.txt "$OUT/api-189.txt" "$JAVA_HOME_8_X64" net/minecraft/client/gui/GuiMainMenu.class "$HOME/.gradle/caches/minecraft" 'stable/22'
+api tools/ci/api-189.txt "$OUT/api-189.txt" "$JAVA_HOME_8_X64" net/minecraft/client/gui/GuiMainMenu.class "$HOME/.gradle/caches/minecraft" 'forgeSrc-.*1\.8\.9\.jar$'
 
 # keep logs small
 for f in "$OUT"/*.log; do tail -c 200000 "$f" >"$f.t" && mv "$f.t" "$f"; done
