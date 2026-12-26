@@ -29,21 +29,23 @@ if [ -d ports/1.8.9-forge ]; then
 fi
 
 # Method signatures for the classes named in tools/ci/api-*.txt (no game code is copied)
-api() { # list file, output, java_home, marker class
-  local list="$1" out="$2" jh="$3" marker="$4"
+api() { # list file, output, java_home, marker class, search root, path filter
+  local list="$1" out="$2" jh="$3" marker="$4" root="$5" filter="$6"
   [ -f "$list" ] || return 0
   local cp="" f
   while read -r f; do
     unzip -l "$f" 2>/dev/null | grep -q " $marker\$" && cp="$f" && break
-  done < <(find "$HOME/.gradle" "$ROOT/ports" -name '*.jar' -size +3M 2>/dev/null)
+  done < <(find "$root" -name '*.jar' -size +3M 2>/dev/null | grep -E "$filter")
+  find "$root" -name '*.jar' -size +3M 2>/dev/null >"$out.jars"
   [ -n "$cp" ] || { echo "no jar with $marker" >"$out"; return 0; }
-  unzip -l "$cp" | awk '{print $4}' | grep -E '^net/minecraft/client/.*\.class$' | grep -v '\$' >"$out.classes"
+  echo "$cp" >"$out.used"
+  unzip -l "$cp" | awk '{print $4}' | grep -E '^(net/minecraft|com/mojang/blaze3d|com/mojang/renderpearl/api)/.*\.class$' | grep -v '\$' >"$out.classes"
   grep -v '^#' "$list" | while read -r c; do
-    [ -n "$c" ] && "$jh/bin/javap" -p -cp "$cp" "$c" 2>&1
+    [ -n "$c" ] && "$jh/bin/javap" -p -cp "$cp" "$c" 2>&1 </dev/null
   done >"$out"
 }
-api tools/ci/api-263.txt "$OUT/api-263.txt" "$JAVA_HOME_25_X64" net/minecraft/client/Minecraft.class
-api tools/ci/api-189.txt "$OUT/api-189.txt" "$JAVA_HOME_8_X64" net/minecraft/client/Minecraft.class
+api tools/ci/api-263.txt "$OUT/api-263.txt" "$JAVA_HOME_25_X64" net/minecraft/client/gui/GuiGraphicsExtractor.class "$HOME/.gradle/caches/fabric-loom" '.'
+api tools/ci/api-189.txt "$OUT/api-189.txt" "$JAVA_HOME_8_X64" net/minecraft/client/gui/GuiMainMenu.class "$HOME/.gradle/caches/minecraft" 'stable/22'
 
 # keep logs small
 for f in "$OUT"/*.log; do tail -c 200000 "$f" >"$f.t" && mv "$f.t" "$f"; done
