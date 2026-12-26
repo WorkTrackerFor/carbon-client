@@ -1,0 +1,50 @@
+WARNING: You are using an unsupported version of ForgeGradle.
+Please consider upgrading to ForgeGradle 5 and helping in the efforts to get old versions working on the modern toolchain.
+See https://gist.github.com/TheCurle/fe7ad3ede188cbdd15c235cc75d52d4a for more info on contributing.
+#################################################
+         ForgeGradle 2.1.3-g6a7c715        
+  https://github.com/MinecraftForge/ForgeGradle  
+#################################################
+               Powered by MCP unknown               
+             http://modcoderpack.com             
+         by: Searge, ProfMobius, Fesh0r,         
+         R4wk, ZeuX, IngisKahn, bspkrs           
+#################################################
+:deobfCompileDummyTask
+:deobfProvidedDummyTask
+:sourceApiJava
+:compileApiJava UP-TO-DATE
+:processApiResources UP-TO-DATE
+:apiClasses UP-TO-DATE
+:sourceMainJava
+:compileJava
+Invalid cookie header: "set-cookie: __cf_bm=8l94bpVndwpSbNlp6Pr7Jg.E6g9hP_AgjZcR4bL_NsA-1798260895.4425201-1.0.1.1-iBcyKGAwoy7g_Xh8dLQKvnq_o16EBOe2.vPEdGCItzaRAK92LQ6UWvW_M2dgQKvhOiRaruSS7NfD8BnhFA_bpEoFJDxUiqUEiuZBhMfPW65f5aP6BXvYkUtUoPpwQlun; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Sat, 26 Dec 2026 05:24:55 GMT". Invalid 'expires' attribute: Sat, 26 Dec 2026 05:24:55 GMT
+Invalid cookie header: "set-cookie: __cf_bm=TxLV9_u.PeIsoKOSC_Q0gCOolA550C7SCNOgiyrQbtk-1798260895.493532-1.0.1.1-FLQsI.qgbBD9I4gBVOZHEoetqmKYm34wPL5kquWXjiLgc2gdw4xTKMQgfYT1jkQSwMgJ4k5mSmEsX8eYr1OR.VAsrFSyfBEEq2QU2nuQ0Umlq7pxr4cpThTy71Lw81Z5; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Sat, 26 Dec 2026 05:24:55 GMT". Invalid 'expires' attribute: Sat, 26 Dec 2026 05:24:55 GMT
+Note: /home/runner/work/carbon-client/carbon-client/ports/1.8.9-forge/build/sources/main/java/com/lunarrs/glide189/Glide189.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+:processResources
+:classes
+:jar
+:sourceTestJava
+:compileTestJava UP-TO-DATE
+:processTestResources UP-TO-DATE
+:testClasses UP-TO-DATE
+:test UP-TO-DATE
+:extractMcpData SKIPPED
+:extractMcpMappings
+:getVersionJson
+:extractUserdev UP-TO-DATE
+:genSrgs SKIPPED
+:reobfJar
+:extractRangemapReplacedMain
+/home/runner/work/carbon-client/carbon-client/ports/1.8.9-forge/build/sources/main/java
+:retromapReplacedMain
+remapping source...
+:sourceJar
+:assemble
+:check UP-TO-DATE
+:build
+
+BUILD SUCCESSFUL
+
+Total time: 6.01 secs
