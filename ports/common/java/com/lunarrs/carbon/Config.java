@@ -84,7 +84,15 @@ public final class Config {
     public void toggle(String id) {
         boolean next = !on(id);
         child(root, "modules").addProperty(id, next);
+        // a hand-tuned module list is no longer the named preset
+        root.addProperty("preset", "custom");
         save();
+    }
+
+    /** Name of the last applied preset, or "" / "custom". */
+    public String preset() {
+        JsonElement e = root.get("preset");
+        return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
     }
 
     public double setting(String module, String key, double fallback) {
@@ -94,5 +102,40 @@ public final class Config {
 
     public void set(String module, String key, double value) {
         child(child(root, "settings"), module).addProperty(key, value);
+    }
+
+    /**
+     * Built-in presets, kept identical to carbon_config.rs (preset_modules and
+     * preset_settings). Resets every module to its default, applies the preset
+     * overrides, then saves.
+     */
+    public void applyPreset(String preset) {
+        JsonObject modules = new JsonObject();
+        for (Modules.Module m : Modules.ALL) modules.addProperty(m.id, m.defaultOn);
+        root.add("modules", modules);
+        root.addProperty("preset", preset);
+        if ("pvp".equals(preset)) {
+            toggleAll(new String[] { "cps", "combo", "reach", "speed", "direction", "armorStatus",
+                    "potionStatus", "damageTint", "oldAnimations" }, true);
+            toggleAll(new String[] { "vignette", "hurtCam", "clock" }, false);
+            set("saturation", "value", 1.15);
+            set("damageTint", "threshold", 6.0);
+            set("damageTint", "intensity", 0.6);
+        } else if ("clean".equals(preset)) {
+            toggleAll(new String[] { "ping", "coords", "keystrokes", "crosshair", "fullbright" }, false);
+        } else if ("fps".equals(preset)) {
+            toggleAll(new String[] { "entityCull", "particleCull", "disableFog", "noClouds", "lowFire",
+                    "fpsLimitUnfocused", "autoTune" }, true);
+            toggleAll(new String[] { "vignette", "saturation" }, false);
+        } else if ("streamer".equals(preset)) {
+            toggleAll(new String[] { "cps", "clock", "playtime", "serverAddr" }, true);
+            toggleAll(new String[] { "damageTint", "reach", "combo" }, false);
+        }
+        save();
+    }
+
+    private void toggleAll(String[] ids, boolean on) {
+        JsonObject modules = child(root, "modules");
+        for (String id : ids) modules.addProperty(id, on);
     }
 }

@@ -15,10 +15,19 @@ public final class Clicks {
         if (count < SIZE) count++;
     }
 
-    /** Walks newest to oldest and stops at the first expired click. */
     public int perSecond(long now) {
+        return perSecond(now, 1.0);
+    }
+
+    /**
+     * Clicks in the last `window` seconds, scaled to a per-second rate.
+     * Walks newest to oldest and stops at the first expired click.
+     */
+    public int perSecond(long now, double window) {
+        double w = Math.max(0.1, Math.min(5.0, window));
+        long span = (long) (w * 1_000_000_000L);
         int n = 0;
-        while (n < count && now - times[(head - 1 - n + SIZE) % SIZE] < 1_000_000_000L) n++;
-        return n;
+        while (n < count && now - times[(head - 1 - n + SIZE) % SIZE] < span) n++;
+        return w == 1.0 ? n : (int) Math.round(n / w);
     }
 }

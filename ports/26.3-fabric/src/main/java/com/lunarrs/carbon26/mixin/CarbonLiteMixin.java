@@ -39,12 +39,16 @@ public abstract class CarbonLiteMixin {
         if (carbon$failed) return;
         try {
             Config cfg = Config.CURRENT;
-            if (!cfg.enabled() || !cfg.on("carbonLite")) return;
+            if (!cfg.enabled()) return;
+            boolean lite = cfg.on("carbonLite");
+            boolean grade = cfg.on("saturation");
+            if (!lite && !grade) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null) return;
-            float sat = (float) cfg.setting("carbonLite", "saturation", 1.12);
-            float con = (float) cfg.setting("carbonLite", "contrast", 1.06);
-            float vig = (float) cfg.setting("carbonLite", "vignette", 0.14);
+            float sat = lite ? (float) cfg.setting("carbonLite", "saturation", 1.12) : 1f;
+            if (grade) sat *= (float) cfg.setting("saturation", "value", 1.2);
+            float con = lite ? (float) cfg.setting("carbonLite", "contrast", 1.06) : 1f;
+            float vig = lite ? (float) cfg.setting("carbonLite", "vignette", 0.14) : 0f;
             // neutral grade -> don't pay for a full-screen pass
             if (Math.abs(sat - 1f) < 0.001f && Math.abs(con - 1f) < 0.001f && vig < 0.001f) return;
             requestedPostEffects.add(CARBON_LITE);

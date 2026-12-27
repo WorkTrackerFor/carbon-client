@@ -94,7 +94,7 @@ pub fn toggle(dir: &Path, file: &str) -> Result<ModEntry> {
 // ---------------- Carbon Boost ----------------
 
 /// Bump when the stack below changes so existing instances get re-checked.
-const STACK_VERSION: u32 = 3;
+const STACK_VERSION: u32 = 4;
 const MANIFEST: &str = "carbon-boost.json";
 /// The version pins below were checked for this Minecraft version only.
 const PINNED_MC: &str = "1.21.1";
@@ -131,6 +131,14 @@ const STACK: &[BoostMod] = &[
     // v2 swap: cloth-config + sodium-extra (UI-only) out, pure perf in
     boost("iG6ZHsUV", "cull-less-leaves", "1.4.2+1.21-fabric", false),
     boost("hasdd01q", "noisium", "2.7.0+mc1.21-1.21.1", false),
+    // 26.3 extras (v4): More Culling needs Cloth Config; Sodium Extra is
+    // switched off while shaders are on like on 1.21.1.
+    boost("9s6osm5g", "cloth-config", "26.3.172+fabric", false),
+    boost("PtjYWJkn", "sodium-extra", "mc26.3-0.9.7+fabric", false),
+    // 1.8.9 Forge extras (v4): classic lightweight frame-rate mods.
+    boost("jupr7Bf5", "foamfix", "0.6.3a", false),
+    boost("iZ10HXDj", "FpsReducer", "1.8.9-1.10.3", false),
+    boost("DSVgwcji", "AI-Improvements", "0.0.1b20160401184840", false),
 ];
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -154,10 +162,31 @@ struct Download {
 /// Sodium Extra's newest build expects a newer Sodium than Iris pins, so it
 /// sits out while shaders are on. Iris sits out while they are off.
 fn wanted(m: &BoostMod, mc_version: &str, loader: &str, shaders: bool) -> bool {
-    // Extras checked on Modrinth for 26.3: a build exists and needs at most Fabric API.
-    let on_263 = mc_version == "26.3"
-        && matches!(m.mod_id, "immediatelyfast" | "entityculling" | "badoptimizations" | "krypton");
-    if !m.core && (loader != "fabric" || (mc_version != PINNED_MC && !on_263)) {
+    // 26.3 (Fabric): core mods plus the extras that have a 26.3 build on
+    // Modrinth and need at most Fabric API / Cloth Config.
+    if mc_version == "26.3" && loader == "fabric" {
+        return match m.mod_id {
+            "iris" => shaders,
+            "sodium-extra" => !shaders,
+            // no 26.3 build on Modrinth
+            "modernfix" | "noisium" | "cull-less-leaves" => false,
+            "immediatelyfast" | "entityculling" | "badoptimizations" | "krypton"
+            | "moreculling" | "cloth-config" => true,
+            _ => m.core,
+        };
+    }
+    // 1.8.9 (Forge): a small set of classic 1.8.9 Forge performance mods.
+    // (The Modrinth "entityculling 1.5.0-forge-1.8.9" listing actually ships
+    // a 1.17.1 jar, so it is deliberately not used here.)
+    if mc_version == "1.8.9" && loader == "forge" {
+        return matches!(m.mod_id, "foamfix" | "FpsReducer" | "AI-Improvements");
+    }
+    // Newer-version extras never leak into the 1.21.1 stack or other loaders.
+    if matches!(m.mod_id, "cloth-config" | "sodium-extra" | "foamfix" | "FpsReducer"
+                | "AI-Improvements") {
+        return false;
+    }
+    if !m.core && (loader != "fabric" || mc_version != PINNED_MC) {
         return false;
     }
     if loader != "fabric" && m.mod_id == "fabric-api" {
@@ -238,8 +267,8 @@ pub fn install_preset(
     }
     if downloads.is_empty() {
         if failures.is_empty() {
-            // No Carbon Boost build exists for this Minecraft version at all
-            // (1.8.9 and older): nothing to install, nothing worth retrying.
+            // No Carbon Boost build exists for this version/loader pairing
+            // (e.g. 1.8.9 Fabric): nothing to install, nothing worth retrying.
             // Record an empty manifest so later launches short-circuit.
             eprintln!("[carbon boost] no builds exist for {mc_version}: nothing to install");
             if carbon {
@@ -333,15 +362,27 @@ fn required_version(version: &serde_json::Value, project: &str) -> Option<String
     })
 }
 
-/// Fabric mod id from inside a jar.
+fn zip_text(zip: &mut zip::ZipArchive<fs::File>, name: &str) -> Option<String> {
+    let mut raw = String::new();
+    zip.by_name(name).ok()?.read_to_string(&mut raw).ok()?;
+    // some mods ship raw newlines inside strings, which strict JSON rejects
+    Some(raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect())
+}
+
+/// Mod id from inside a jar: Fabric (`fabric.mod.json`) or Forge 1.8.9-1.12
+/// (`mcmod.info`, a JSON array with a `modid` field).
 fn mod_id_of(jar: &Path) -> Option<String> {
     let mut zip = zip::ZipArchive::new(fs::File::open(jar).ok()?).ok()?;
-    let mut raw = String::new();
-    zip.by_name("fabric.mod.json").ok()?.read_to_string(&mut raw).ok()?;
-    // some mods ship raw newlines inside strings, which strict JSON rejects
-    let clean: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    if let Some(clean) = zip_text(&mut zip, "fabric.mod.json") {
+        let json: serde_json::Value = serde_json::from_str(&clean).ok()?;
+        return json["id"].as_str().map(str::to_string);
+    }
+    let clean = zip_text(&mut zip, "mcmod.info")?;
     let json: serde_json::Value = serde_json::from_str(&clean).ok()?;
-    json["id"].as_str().map(str::to_string)
+    let list = json.as_array().or_else(|| json["modList"].as_array())?;
+    list.iter()
+        .find_map(|m| m["modid"].as_str().or_else(|| m["modId"].as_str()))
+        .map(str::to_string)
 }
 
 fn read_manifest(game_dir: &Path) -> Manifest {
@@ -726,14 +767,51 @@ mod tests {
 
     #[test]
     fn pvp_263_gets_the_extra_boost_mods() {
+        let ids = |mc: &str, loader: &str, shaders: bool| -> Vec<&str> {
+            STACK.iter().filter(|m| wanted(m, mc, loader, shaders)).map(|m| m.mod_id).collect()
+        };
+        let new = ids("26.3", "fabric", false);
+        for id in ["sodium", "lithium", "ferritecore", "fabric-api", "immediatelyfast",
+                   "entityculling", "badoptimizations", "krypton", "moreculling",
+                   "cloth-config", "sodium-extra"] {
+            assert!(new.contains(&id), "{id} missing");
+        }
+        assert!(!new.contains(&"modernfix") && !new.contains(&"noisium") && !new.contains(&"iris"));
+        assert!(!new.contains(&"foamfix") && !new.contains(&"FpsReducer") && !new.contains(&"AI-Improvements"));
+        // with shaders: Iris in, Sodium Extra out
+        let shader = ids("26.3", "fabric", true);
+        assert!(shader.contains(&"iris") && !shader.contains(&"sodium-extra"));
+        // the 1.21.1 stack is unchanged: no 26.3-only or 1.8.9-only extras
+        let old = ids("1.21.1", "fabric", false);
+        for id in ["cloth-config", "sodium-extra", "foamfix", "FpsReducer", "AI-Improvements"] {
+            assert!(!old.contains(&id), "{id} leaked into 1.21.1");
+        }
+    }
+
+    #[test]
+    fn legacy_forge_gets_its_boost_mods() {
         let ids = |mc: &str, loader: &str| -> Vec<&str> {
             STACK.iter().filter(|m| wanted(m, mc, loader, false)).map(|m| m.mod_id).collect()
         };
-        let new = ids("26.3", "fabric");
-        for id in ["sodium", "lithium", "immediatelyfast", "entityculling", "badoptimizations", "krypton"] {
-            assert!(new.contains(&id), "{id} missing");
-        }
-        assert!(!new.contains(&"modernfix") && !new.contains(&"iris"));
-        assert!(!ids("1.8.9", "forge").contains(&"krypton"));
+        let old = ids("1.8.9", "forge");
+        assert_eq!(old, vec!["foamfix", "FpsReducer", "AI-Improvements"]);
+        // 1.8.9 Fabric only asks for the generic Fabric core mods, none of
+        // which publish 1.8.9 builds, so the install is a clean no-op.
+        let fabric_189 = ids("1.8.9", "fabric");
+        assert!(!fabric_189.contains(&"foamfix") && !fabric_189.contains(&"FpsReducer"));
+        assert!(!ids("1.21.1", "forge").contains(&"foamfix"));
+        assert!(!old.contains(&"entityculling"), "the Modrinth 1.8.9 EntityCulling listing is a 1.17 jar");
+    }
+
+    #[test]
+    fn forge_mcmod_info_ids_are_read() {
+        let dir = temp("forge-id");
+        let path = dir.join("mods").join("old.jar");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        zip.start_file("mcmod.info", zip::write::SimpleFileOptions::default()).unwrap();
+        write!(zip, "[{{\"modid\":\"FpsReducer\",\"name\":\"FPS Reducer\"}}]").unwrap();
+        zip.finish().unwrap();
+        assert_eq!(mod_id_of(&path).as_deref(), Some("FpsReducer"));
+        fs::remove_dir_all(dir).unwrap();
     }
 }

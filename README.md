@@ -19,19 +19,31 @@ The installer is unsigned, so Windows may show a warning.
 | Feature | 1.8.9 | 26.3 |
 |---|---|---|
 | FPS, ping, coordinates, direction, speed, clock, memory, server | yes | yes |
-| Keystrokes and CPS | yes | yes |
+| Combo, reach, playtime, held item HUD | yes | yes |
+| Keystrokes and CPS (tunable click window) | yes | yes |
 | Zoom (hold C), FOV changer, toggle sprint, fullbright | yes | yes |
-| Damage tint, CarbonLite colour shader (off by default) | yes | yes |
-| Armor and potion status, crosshair, auto respawn | yes | no |
-| Scroll to adjust zoom | yes | no |
+| Damage tint, Saturation and CarbonLite colour shader | yes | yes |
+| Armor and potion status, custom crosshair | yes (icons) | yes (text rows) |
+| Vignette, hurt camera, auto respawn | partial | yes |
+| Anti-lag modules: entity culling, particle limit, no fog, no clouds, low fire | via mods | yes |
+| Background FPS cap, CarbonBoost Autotune | via mods | yes |
+| Scroll to adjust zoom while zooming | yes | yes |
+
+Both ports share one in-game menu (**Right Shift**): live search, category rail,
+module cards, four presets (PvP, FPS, Clean, Streamer) and draggable sliders for
+every numeric setting. The launcher's Modules tab edits the same `carbon.json`.
 
 ## Performance
 
 - **26.3:** Sodium, Lithium, FerriteCore, Fabric API, ImmediatelyFast, Entity Culling,
-  BadOptimizations and Krypton, downloaded from Modrinth when a build is available.
-  Iris is added when shaders are on.
-- **1.8.9:** faster video settings (VBOs, fast graphics, no smooth lighting or clouds)
-  and a 3 GB cap on automatic memory. OptiFine is not included.
+  BadOptimizations, Krypton, More Culling (+ Cloth Config) and Sodium Extra, downloaded
+  from Modrinth when a build is available. Iris is added when shaders are on (Sodium
+  Extra sits out then). Carbon's own 26.3 modules add entity/particle culling, no fog,
+  no clouds, low fire, FPS unlock, background FPS cap and CarbonBoost Autotune.
+- **1.8.9:** faster video settings (VBOs, fast graphics, no smooth lighting or clouds),
+  a 3 GB cap on automatic memory, and a small Forge stack from Modrinth: FoamFix,
+  FPS Reducer and AI Improvements. Carbon's 1.8.9 modules cover zoom, fullbright,
+  custom crosshair, saturation/CarbonLite and the full HUD. OptiFine is not included.
 - **JVM:** G1 tuning presets, plus compact object headers on Java 25.
 
 ## Requirements

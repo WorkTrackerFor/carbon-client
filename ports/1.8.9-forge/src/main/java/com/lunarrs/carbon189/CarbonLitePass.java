@@ -36,11 +36,15 @@ public final class CarbonLitePass {
 
     public void renderWorldLast(Minecraft mc, float partialTicks) {
         Config cfg = Config.CURRENT;
-        if (!cfg.enabled() || !cfg.on("carbonLite") || broken) return;
+        if (!cfg.enabled() || broken) return;
+        boolean lite = cfg.on("carbonLite");
+        boolean grade = cfg.on("saturation");
+        if (!lite && !grade) return;
 
-        double sat = cfg.setting("carbonLite", "saturation", 1.12);
-        double con = cfg.setting("carbonLite", "contrast", 1.06);
-        double vig = cfg.setting("carbonLite", "vignette", 0.14);
+        double sat = lite ? cfg.setting("carbonLite", "saturation", 1.12) : 1.0;
+        if (grade) sat *= cfg.setting("saturation", "value", 1.2);
+        double con = lite ? cfg.setting("carbonLite", "contrast", 1.06) : 1.0;
+        double vig = lite ? cfg.setting("carbonLite", "vignette", 0.14) : 0.0;
         // Neutral early-out: ~defaults are a visual no-op.
         if (Math.abs(sat - 1.0) < 1.0E-4 && Math.abs(con - 1.0) < 1.0E-4 && Math.abs(vig) < 1.0E-4) return;
 
@@ -98,6 +102,7 @@ public final class CarbonLitePass {
             broken = true;
             System.err.println("[carbon189] CarbonLite pass failed, disabling module: " + t);
             if (cfg.on("carbonLite")) cfg.toggle("carbonLite");
+            if (cfg.on("saturation")) cfg.toggle("saturation");
         }
     }
 

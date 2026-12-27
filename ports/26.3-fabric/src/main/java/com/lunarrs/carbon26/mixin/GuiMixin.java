@@ -1,7 +1,9 @@
 package com.lunarrs.carbon26.mixin;
 
+import com.lunarrs.carbon.Combat;
 import com.lunarrs.carbon.Config;
 import com.lunarrs.carbon.Hud;
+import com.lunarrs.carbon.Theme;
 import com.lunarrs.carbon26.Painter26;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.DeltaTracker;
@@ -12,12 +14,18 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Locale;
 
 /** HUD and player effects at the tail of Gui render-state extraction. */
 @Mixin(Gui.class)
@@ -57,7 +65,8 @@ public abstract class GuiMixin {
 
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         var g = new GuiGraphicsExtractor(mc, guiRenderState, w, h);
-        carbon$hud.draw(new Painter26(g, mc.font), w, h, System.nanoTime(), stats -> {
+        Painter26 painter = new Painter26(g, mc.font);
+        carbon$hud.draw(painter, w, h, System.nanoTime(), stats -> {
             var connection = mc.getConnection();
             var info = connection == null ? null : connection.getPlayerInfo(p.getUUID());
             stats.ping = info == null ? -1 : info.getLatency();
@@ -69,7 +78,58 @@ public abstract class GuiMixin {
             stats.health = p.getHealth();
             var server = mc.getCurrentServer();
             stats.server = server == null ? null : server.ip;
+            stats.combo = Combat.combo(System.nanoTime());
+            ItemStack held = p.getMainHandItem();
+            stats.heldItem = held.isEmpty() ? null : held.getHoverName().getString();
+            stats.heldCount = held.getCount();
+            stats.reach = Double.NaN;
+            if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() != null)
+                stats.reach = p.getEyePosition().distanceTo(hit.getEntity().getBoundingBox().getCenter());
         }, carbon$keys);
+
+        if (cfg.on("crosshair") && screen == null) carbon$hud.crosshair(painter, w, h, cfg);
+        carbon$status(painter, p, w, cfg);
+    }
+
+    /** Text rows for Armor status and Potion status on the right edge. */
+    @Unique
+    private void carbon$status(Painter26 painter, LocalPlayer p, int w, Config cfg) {
+        int y = 4;
+        int bg = Hud.fade(Theme.HUD_BG, cfg.setting("hud", "background", 1));
+        if (cfg.on("armorStatus")) {
+            EquipmentSlot[] slots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                    EquipmentSlot.LEGS, EquipmentSlot.FEET };
+            for (EquipmentSlot slot : slots) {
+                ItemStack st = p.getItemBySlot(slot);
+                if (st.isEmpty()) continue;
+                String label = st.getHoverName().getString();
+                if (st.isDamageableItem())
+                    label += " " + (st.getMaxDamage() - st.getDamageValue()) + "/" + st.getMaxDamage();
+                carbon$rightRow(painter, label, w, y, bg);
+                y += 13;
+            }
+        }
+        if (cfg.on("potionStatus")) {
+            for (MobEffectInstance fx : p.getActiveEffects()) {
+                String name = fx.getEffect().value().getDisplayName().getString();
+                if (fx.getAmplifier() > 0) name += " " + (fx.getAmplifier() + 1);
+                String time;
+                if (fx.isInfiniteDuration()) time = "--";
+                else {
+                    int sec = fx.getDuration() / 20;
+                    time = sec / 60 + ":" + String.format(Locale.ROOT, "%02d", sec % 60);
+                }
+                carbon$rightRow(painter, name + "  " + time, w, y, bg);
+                y += 13;
+            }
+        }
+    }
+
+    @Unique
+    private void carbon$rightRow(Painter26 painter, String label, int w, int y, int bg) {
+        int tw = painter.width(label);
+        painter.fill(w - 6 - tw, y, w - 2, y + 12, bg);
+        painter.text(label, w - 4 - tw, y + 2, Theme.TEXT);
     }
 
     @Unique

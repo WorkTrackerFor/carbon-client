@@ -1,9 +1,11 @@
 package com.lunarrs.carbon26;
 
 import com.lunarrs.carbon.Menu;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -26,6 +28,21 @@ public class Carbon26Screen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (event.button() == 0) {
+            menu.drag((int) event.x(), (int) event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        menu.release();
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         menu.scroll(scrollY);
         return true;
@@ -36,10 +53,18 @@ public class Carbon26Screen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 41) { // SDL ESCAPE
-            Minecraft.getInstance().setScreenAndShow(null);
+        if (event.key() == InputConstants.KEY_BACKSPACE && menu.backspace()) return true;
+        if (event.key() == InputConstants.KEY_ESCAPE) {
+            if (menu.escape()) return true;
+            onClose();
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (menu.charTyped((char) event.codepoint())) return true;
+        return super.charTyped(event);
     }
 }

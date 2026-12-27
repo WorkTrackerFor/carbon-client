@@ -1,24 +1,27 @@
 package com.lunarrs.carbon189;
 
 import com.lunarrs.carbon.Clicks;
+import com.lunarrs.carbon.Combat;
 import com.lunarrs.carbon.Config;
 import com.lunarrs.carbon.Hud;
 import com.lunarrs.carbon.Theme;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGameOver;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.client.settings.GameSettings;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
@@ -28,7 +31,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
 
 /** Carbon for Minecraft 1.8.9 (Forge, Java 8). */
-@Mod(modid = "carbon", name = "Carbon", version = "2.0.0", clientSideOnly = true)
+@Mod(modid = "carbon", name = "Carbon", version = "2.1.0", clientSideOnly = true)
 public class Carbon189 {
     private final CarbonLitePass carbonLite = new CarbonLitePass();
     private final Hud hud = new Hud();
@@ -50,6 +53,13 @@ public class Carbon189 {
             gs.limitFramerate = 260;
             gs.enableVsync = false;
         }
+    }
+
+    /** Landing a hit on a living target feeds the Combo HUD module. */
+    @SubscribeEvent
+    public void onAttack(AttackEntityEvent e) {
+        if (e.entityPlayer == Minecraft.getMinecraft().thePlayer && e.target instanceof EntityLivingBase)
+            Combat.recordHit();
     }
 
     @SubscribeEvent
@@ -127,8 +137,8 @@ public class Carbon189 {
     @SubscribeEvent
     public void onOverlayPre(RenderGameOverlayEvent.Pre e) {
         Config cfg = Config.CURRENT;
-        if (cfg.enabled() && cfg.on("crosshair")
-                && e.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS)
+        if (!cfg.enabled()) return;
+        if (cfg.on("crosshair") && e.type == RenderGameOverlayEvent.ElementType.CROSSHAIRS)
             e.setCanceled(true);
     }
 
@@ -163,10 +173,19 @@ public class Carbon189 {
                 stats.yaw = mc.thePlayer.rotationYaw;
                 stats.health = mc.thePlayer.getHealth();
                 stats.server = mc.getCurrentServerData() == null ? null : mc.getCurrentServerData().serverIP;
+                stats.combo = Combat.combo(System.nanoTime());
+                ItemStack held = mc.thePlayer.getHeldItem();
+                stats.heldItem = held == null ? null : held.getDisplayName();
+                stats.heldCount = held == null ? 0 : held.stackSize;
+                stats.reach = Double.NaN;
+                if (mc.objectMouseOver != null
+                        && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY
+                        && mc.objectMouseOver.entityHit != null)
+                    stats.reach = mc.thePlayer.getPositionEyes(1f).distanceTo(mc.objectMouseOver.hitVec);
             }
         }, keys);
 
-        if (cfg.on("crosshair")) crosshair(w / 2, h / 2);
+        if (cfg.on("crosshair")) hud.crosshair(painter, w, h, cfg);
         int y = 4;
         if (cfg.on("armorStatus")) y = armor(mc, w, y);
         if (cfg.on("potionStatus")) potions(mc, w, y);
@@ -197,14 +216,6 @@ public class Carbon189 {
             painter.text(line, width - 4 - painter.width(line), y + 2, Theme.TEXT);
             y += 11;
         }
-    }
-
-    private void crosshair(int cx, int cy) {
-        int gap = 3, size = 5;
-        Gui.drawRect(cx - gap - size, cy, cx - gap, cy + 1, Theme.ACCENT);
-        Gui.drawRect(cx + gap, cy, cx + gap + size, cy + 1, Theme.ACCENT);
-        Gui.drawRect(cx, cy - gap - size, cx + 1, cy - gap, Theme.ACCENT);
-        Gui.drawRect(cx, cy + gap, cx + 1, cy + gap + size, Theme.ACCENT);
     }
 
     /** The config stores GLFW codes; LWJGL 2 numbers keys differently. */

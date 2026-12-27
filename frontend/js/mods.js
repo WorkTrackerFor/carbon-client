@@ -29,6 +29,8 @@ const DESCS = {
   fovChanger: "Override base field of view",
   zoom: "Hold C to zoom smoothly",
   toggleSprint: "Keep sprint active while moving",
+  autoRespawn: "Skip the death screen when you die",
+  fpsUnlock: "Remove the frame cap and turn off vsync",
   entityCull: "Skip far mobs and items. Players always show",
   particleCull: "Cap new particles per tick",
   disableFog: "Removes distance fog",
@@ -40,6 +42,7 @@ const DESCS = {
 };
 
 const SLIDERS = {
+  cps: [["window", "Click window (s)", 0.5, 5, 0.5, 1]],
   saturation: [["value", "Saturation", 0, 2, 0.05, 1.2]],
   damageTint: [
     ["threshold", "HP threshold", 1, 20, 1, 6],
@@ -50,7 +53,9 @@ const SLIDERS = {
   crosshair: [
     ["size", "Size", 2, 30, 1, 8],
     ["gap", "Gap", 0, 20, 1, 4],
+    ["thickness", "Thickness", 1, 5, 1, 1],
   ],
+  keystrokes: [["showMouse", "Mouse keys (1 on, 0 off)", 0, 1, 1, 1]],
   entityCull: [["distance", "Draw distance (blocks)", 16, 128, 4, 48]],
   particleCull: [["perTick", "Particles per tick", 0, 200, 5, 40]],
   fpsLimitUnfocused: [["fps", "Background FPS", 5, 60, 5, 30]],

@@ -3,14 +3,26 @@
   "package": "com.lunarrs.carbon26.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "GuiMixin",
-    "MouseMixin",
-    "KeyboardMixin",
-    "GuiAccessorMixin",
+    "AttackMixin",
     "CarbonLiteMixin",
+    "CloudRendererMixin",
+    "DeathScreenAccessorMixin",
+    "EntityRenderDispatcherMixin",
+    "FogRendererMixin",
+    "FramerateLimitTrackerMixin",
+    "GameRendererMixin",
+    "GuiAccessorMixin",
+    "GuiMixin",
+    "HudMixin",
+    "KeyboardMixin",
+    "MinecraftMixin",
+    "MouseMixin",
+    "OptionInstanceAccessorMixin",
+    "ParticleEngineMixin",
     "PostChainAccessorMixin",
     "PostPassAccessorMixin",
-    "OptionInstanceAccessorMixin"
+    "ScreenEffectRendererMixin",
+    "WeatherEffectRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
