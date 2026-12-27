@@ -1,6 +1,6 @@
 {
   "required": true,
-  "package": "com.lunarrs.glide26.mixin",
+  "package": "com.lunarrs.carbon26.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
     "GuiMixin",
@@ -9,7 +9,10 @@
     "GuiAccessorMixin",
     "CarbonLiteMixin",
     "PostChainAccessorMixin",
-    "PostPassAccessorMixin"
+    "PostPassAccessorMixin",
+    "OptionInstanceAccessorMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

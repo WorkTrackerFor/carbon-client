@@ -802,13 +802,21 @@ pub fn build_plan(
     // are loaded by fabric/neoforge themselves. Append natives dirs for library.path:
     let native_arg = format!("-Djava.library.path={}", natives_dir.to_string_lossy());
 
-    let mem = resolve_mem_mb(mem_mb);
+    // 1.8.9 needs little heap; a big one only makes GC pauses longer.
+    let mem = match (mem_mb, inst.mc_version.as_str()) {
+        (0, "1.8.9") => resolve_mem_mb(0).min(3072),
+        _ => resolve_mem_mb(mem_mb),
+    };
     let mut jvm: Vec<String> = vec![
         format!("-Xmx{mem}M"),
         format!("-Xms{}M", (mem / 2).max(512)),
         native_arg,
     ];
     jvm.extend(preset.flags(mem, mem_info().1));
+    // Java 25 (26.x): smaller object headers, so less heap and GC work.
+    if required_java(&inst.mc_version) >= 25 {
+        jvm.push("-XX:+UseCompactObjectHeaders".into());
+    }
 
     let mc_dir = engine.mc_dir.to_string_lossy().to_string();
     let assets = engine.mc_dir.join("assets").to_string_lossy().to_string();

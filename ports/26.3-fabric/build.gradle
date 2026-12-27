@@ -2,9 +2,9 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.20.1'
 }
 
-version = '1.4.0'
+version = '2.0.0'
 group = 'com.lunarrs'
-base { archivesName = 'glide-26.3-fabric' }
+base { archivesName = 'carbon-26.3-fabric' }
 
 // Minecraft 26.x is unobfuscated (Mojang names) and needs Java 25 + Gradle 9.4+.
 repositories {
@@ -33,3 +33,6 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// menu, HUD and config shared with the 1.8.9 port
+sourceSets.main.java.srcDir '../common/java'

@@ -298,7 +298,8 @@ pub async fn install_preset(
 pub fn apply_ultra_options(state: State<AppState>, id: String) -> Result<(), String> {
     let e = engine(&state);
     e.instance(&id).ok_or("no such instance")?;
-    mods::apply_ultra_options(&e.game_dir(&id)).map_err(|e| e.to_string())
+    let inst = e.instance(&id).ok_or("no such instance")?;
+    mods::apply_ultra_options(&e.game_dir(&id), &inst.mc_version).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -376,7 +377,7 @@ fn launch_blocking(
         // (first launch; after that the user's own tweaks are preserved).
         let gd = e.game_dir(&id);
         if !gd.join("options.txt.before-ultra").exists() {
-            if let Err(err) = mods::apply_ultra_options(&gd) {
+            if let Err(err) = mods::apply_ultra_options(&gd, &inst.mc_version) {
                 eprintln!("[carbon] default video settings skipped: {err}");
             }
         }
@@ -384,7 +385,6 @@ fn launch_blocking(
         let plan = {
             if let Err(err) = mods::ensure_core(
             &e.game_dir(&id),
-            &e.data_dir.join("mod-cache"),
             &inst.mc_version,
             &inst.loader,
         ) {
@@ -537,7 +537,7 @@ pub fn drop_files(
     Ok(format!("Dropped {n} file(s) into {}", dir.display()))
 }
 
-/// HUD configurator: write config/glide.json (glide/v2) for the Carbon/GLIDE mod.
+/// HUD configurator: write config/carbon.json (carbon/v2) for the Carbon mod.
 #[tauri::command]
 pub fn export_hud_config(
     state: State<AppState>,
@@ -556,7 +556,8 @@ pub fn export_hud_config(
     let e = engine(&state);
     let cfg_dir = e.game_dir(&id).join("config");
     fs::create_dir_all(&cfg_dir).map_err(|e| e.to_string())?;
-    let path: PathBuf = cfg_dir.join("glide.json");
+    adopt_old_config(&cfg_dir);
+    let path: PathBuf = cfg_dir.join("carbon.json");
 
     let parse_obj = |s: &Option<String>| -> serde_json::Map<String, serde_json::Value> {
         s.as_deref()
@@ -589,7 +590,7 @@ pub fn export_hud_config(
     let mut merged = previous["settings"].as_object().cloned().unwrap_or_default();
     merged.extend(parse_obj(&settings_json));
     let settings = serde_json::Value::Object(merged);
-    let mut doc = crate::glide_config::build_config_key(
+    let mut doc = crate::carbon_config::build_config_key(
         preset.as_deref().unwrap_or(""),
         &overrides,
         &settings,
@@ -608,8 +609,8 @@ pub fn export_hud_config(
 
 /// Full module catalog for the launcher configurator UI.
 #[tauri::command]
-pub fn glide_modules() -> Vec<serde_json::Value> {
-    crate::glide_config::MODULES
+pub fn carbon_modules() -> Vec<serde_json::Value> {
+    crate::carbon_config::MODULES
         .iter()
         .map(|m| {
             json!({
@@ -619,13 +620,20 @@ pub fn glide_modules() -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// Read current instance config/glide.json so the Modules tab reflects saved state.
+/// Read current instance config/carbon.json so the Modules tab reflects saved state.
 #[tauri::command]
 pub fn load_hud_config(state: State<AppState>, id: String) -> Option<serde_json::Value> {
-    let path = engine(&state)
-        .game_dir(&id)
-        .join("config")
-        .join("glide.json");
+    let cfg_dir = engine(&state).game_dir(&id).join("config");
+    adopt_old_config(&cfg_dir);
+    let path = cfg_dir.join("carbon.json");
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw).ok()
+}
+
+/// Keep settings saved before the rename from glide.json to carbon.json.
+fn adopt_old_config(cfg_dir: &std::path::Path) {
+    let (old, new) = (cfg_dir.join("glide.json"), cfg_dir.join("carbon.json"));
+    if old.is_file() && !new.exists() {
+        let _ = fs::rename(old, new);
+    }
 }

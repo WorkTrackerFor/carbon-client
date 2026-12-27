@@ -1,4 +1,4 @@
-package com.lunarrs.glide26.mixin;
+package com.lunarrs.carbon26.mixin;
 
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
@@ -10,5 +10,5 @@ import java.util.List;
 @Mixin(PostChain.class)
 public interface PostChainAccessorMixin {
     @Accessor("passes")
-    List<PostPass> glide$passes();
+    List<PostPass> carbon$passes();
 }

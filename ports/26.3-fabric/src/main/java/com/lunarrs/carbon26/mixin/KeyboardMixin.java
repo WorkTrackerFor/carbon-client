@@ -1,7 +1,8 @@
-package com.lunarrs.glide26.mixin;
+package com.lunarrs.carbon26.mixin;
 
-import com.lunarrs.glide26.Glide26;
-import com.lunarrs.glide26.Glide26Screen;
+import com.lunarrs.carbon.Config;
+import com.lunarrs.carbon26.Carbon26;
+import com.lunarrs.carbon26.Carbon26Screen;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -14,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(KeyboardHandler.class)
 public class KeyboardMixin {
     @Inject(method = "keyPress", at = @At("HEAD"))
-    private void glide$key(long window, int action, KeyEvent event, CallbackInfo ci) {
-        var cfg = Glide26.State.CURRENT;
-        if (!cfg.enabled || action != 1) return;
-        if (event.key() != cfg.menuKeySdl()) return;
+    private void carbon$key(long window, int action, KeyEvent event, CallbackInfo ci) {
+        Config cfg = Config.CURRENT;
+        if (!cfg.enabled() || action != 1) return;
+        if (event.key() != Carbon26.toSdlKey(cfg.menuKey())) return;
         Minecraft mc = Minecraft.getInstance();
-        if (((GuiAccessorMixin) (Object) mc.gui).glide$currentScreen() == null && mc.player != null)
-            mc.setScreenAndShow(new Glide26Screen());
+        if (((GuiAccessorMixin) (Object) mc.gui).carbon$currentScreen() == null && mc.player != null)
+            mc.setScreenAndShow(new Carbon26Screen());
     }
 }

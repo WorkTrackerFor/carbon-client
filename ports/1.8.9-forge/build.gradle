@@ -1,4 +1,4 @@
-// GLIDE for Minecraft 1.8.9 (Forge 11.15.1.2318, MCP stable_22, Java 8).
+// Carbon for Minecraft 1.8.9 (Forge 11.15.1.2318, MCP stable_22, Java 8).
 // IMPORTANT: ForgeGradle 2.1 needs Gradle 2.x/4.x + JDK 8 — it will not run
 // under Gradle 9 / Java 21+. Build with a JDK 8 + Gradle 2.14 distribution:
 //   gradle-2.14\bin\gradle setupDecompWorkspace build
@@ -14,9 +14,9 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "1.4.0"
+version = "2.0.0"
 group = "com.lunarrs"
-archivesBaseName = "glide-1.8.9-forge"
+archivesBaseName = "carbon-1.8.9-forge"
 
 minecraft {
     version = "1.8.9-11.15.1.2318-1.8.9"
@@ -44,3 +44,6 @@ processResources {
         exclude 'mcmod.info'
     }
 }
+
+// menu, HUD and config shared with the 26.3 port
+sourceSets.main.java.srcDir '../common/java'

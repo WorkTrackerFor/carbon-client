@@ -1,6 +1,6 @@
 {
-    "vertex": "glide/carbon_lite",
-    "fragment": "glide/carbon_lite",
+    "vertex": "carbon/carbon_lite",
+    "fragment": "carbon/carbon_lite",
     "attributes": [ "Position" ],
     "samplers": [
         { "name": "DiffuseSampler" }

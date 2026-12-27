@@ -141,7 +141,7 @@
             <div class="changelog">
               <div class="logrow"><span class="chip changed">UI</span> Jett restyle: matte black, semi-transparent panels, square corners, diamond logo (launcher + in-game)</div>
               <div class="logrow"><span class="chip added">New</span> CarbonLite shader — low-end one-pass grade, night-vision safe, PvP clean (Render module)</div>
-              <div class="logrow"><span class="chip added">New</span> CarbonBoost Autotune — Carbon's own self-tuning perf mod (Right-Shift menu, config/glide.json)</div>
+              <div class="logrow"><span class="chip added">New</span> CarbonBoost Autotune — Carbon's own self-tuning perf mod (Right-Shift menu, config/carbon.json)</div>
               <div class="logrow"><span class="chip fixed">Fix</span> No-sound bug: asset index now saved + repaired before launch</div>
               <div class="logrow"><span class="chip fixed">Fix</span> In-game username: real profile name online, chosen name offline</div>
               <div class="logrow"><span class="chip added">New</span> Real Microsoft XBL / XSTS auth with Entra client-ID override</div>
@@ -237,7 +237,7 @@
         <div class="view-head">
           <div>
             <h1>Carbon Modules</h1>
-            <p class="muted">Configure HUD, render, and player modules for <b id="modules-inst-name">selected profile</b>. Saves to <code>config/glide.json</code>.</p>
+            <p class="muted">Configure HUD, render, and player modules for <b id="modules-inst-name">selected profile</b>. Saves to <code>config/carbon.json</code>.</p>
           </div>
           <button id="hud-export" class="btn-primary">Save config</button>
         </div>
@@ -332,7 +332,7 @@
               <div class="field"><label for="home-java">Java runtime</label><select id="home-java"></select></div>
               <div class="field"><label for="home-preset">JVM preset</label>
                 <select id="home-preset">
-                  <option value="performance">Carbon / GLIDE Performance (G1 tuned)</option>
+                  <option value="performance">Carbon Performance (G1 tuned)</option>
                   <option value="safe">Safe (minimal flags)</option>
                 </select>
               </div>

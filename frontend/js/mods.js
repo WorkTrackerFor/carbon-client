@@ -88,7 +88,7 @@ export async function renderMods() {
 export async function loadModuleState() {
   if (!S.moduleCatalog.length) {
     try {
-      S.moduleCatalog = await invoke("glide_modules");
+      S.moduleCatalog = await invoke("carbon_modules");
     } catch {
       S.moduleCatalog = [];
     }
@@ -215,7 +215,7 @@ export function initMods() {
   $("hud-preset")?.addEventListener("change", (e) => {
     const p = e.target.value;
     if (!p) return;
-    // Mirror glide_config.rs presets for instant visual feedback
+    // Mirror carbon_config.rs presets for instant visual feedback
     for (const m of S.moduleCatalog) S.moduleValues[m.id] = !!m.defaultOn;
     const set = (ids, v) => ids.forEach((id) => { if (id in S.moduleValues) S.moduleValues[id] = v; });
     if (p === "fps") {

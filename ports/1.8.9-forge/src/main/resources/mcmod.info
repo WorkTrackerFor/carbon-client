@@ -1,8 +1,8 @@
 [
   {
-    "modid": "glide",
-    "name": "GLIDE 1.8.9",
-    "description": "Carbon/GLIDE core for Minecraft 1.8.9 (Forge). Same config/glide.json (glide/v2) as the modern ports. Client-side only.",
+    "modid": "carbon",
+    "name": "Carbon",
+    "description": "Carbon client for Minecraft 1.8.9: module menu, HUD, keystrokes, zoom, toggle sprint.",
     "version": "${version}",
     "mcversion": "${mcversion}",
     "url": "",

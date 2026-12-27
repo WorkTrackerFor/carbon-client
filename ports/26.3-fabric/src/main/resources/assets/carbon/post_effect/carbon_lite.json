@@ -4,8 +4,8 @@
     },
     "passes": [
         {
-            "vertex_shader": "glide:post/carbon_lite",
-            "fragment_shader": "glide:post/carbon_lite",
+            "vertex_shader": "carbon:post/carbon_lite",
+            "fragment_shader": "carbon:post/carbon_lite",
             "inputs": [
                 {
                     "sampler_name": "In",

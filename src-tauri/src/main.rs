@@ -3,7 +3,7 @@
 
 mod auth;
 mod commands;
-mod glide_config;
+mod carbon_config;
 mod instance;
 mod launcher;
 mod mods;
@@ -46,7 +46,7 @@ fn main() {
             commands::open_data_dir,
             commands::export_hud_config,
             commands::load_hud_config,
-            commands::glide_modules,
+            commands::carbon_modules,
             commands::list_versions,
             commands::install_version,
             commands::is_version_installed,
@@ -56,32 +56,19 @@ fn main() {
             commands::drop_files,
         ])
         .setup(|app| {
-            // fresh installs: seed the GLIDE core jars bundled as Tauri
-            // resources into mod-cache so ensure_core has something to deploy
-            let state = app.state::<AppState>();
-            let engine = state.engine.clone();
-            // every install gets a playable 1.8.9 PVP target by default
-            if !versions::is_installed(&engine, "1.8.9", "forge") {
-                let e = engine.clone();
-                let h = app.handle().clone();
-                std::thread::spawn(move || {
-                    let _ = versions::install_version(&h, &e, "1.8.9", "forge");
-                });
-            }
-            let cache = engine.data_dir.join("mod-cache");
-            if let Ok(res) = app.path().resource_dir() {
-                for name in [
-                    "glide.jar",
-                    "glide-26.3-fabric.jar",
-                    "glide-1.8.9-forge.jar",
-                ] {
-                    let src = res.join(name);
-                    let dst = cache.join(name);
-                    if src.is_file() && !dst.exists() {
-                        let _ = std::fs::copy(&src, &dst);
+            // every install gets both PvP versions; one thread, because the
+            // installs share the libraries and assets folders
+            let engine = app.state::<AppState>().engine.clone();
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                for (version, loader) in [("1.8.9", "forge"), ("26.3", "fabric")] {
+                    if !versions::is_installed(&engine, version, loader) {
+                        if let Err(err) = versions::install_version(&handle, &engine, version, loader) {
+                            eprintln!("[carbon] {version} install failed: {err:#}");
+                        }
                     }
                 }
-            }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())

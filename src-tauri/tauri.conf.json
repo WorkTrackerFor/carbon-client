@@ -29,11 +29,6 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico", "icons/icon.png"],
-    "resources": [
-      "resources/glide.jar",
-      "resources/glide-26.3-fabric.jar",
-      "resources/glide-1.8.9-forge.jar"
-    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",

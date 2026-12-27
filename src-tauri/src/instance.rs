@@ -264,10 +264,19 @@ impl Engine {
             InstanceStore::default()
         };
         let defaults = [
-            ("carbon-26.3", "Carbon 26.3", "26.3", "fabric", true),
-            ("carbon-189", "Carbon 1.8.9", "1.8.9", "forge", false),
+            ("carbon-26.3", "26.3 PvP", "26.3", "fabric", false),
+            ("carbon-189", "1.8.9 PvP", "1.8.9", "forge", false),
         ];
         let mut added = false;
+        // rename the old default names; names the user chose are left alone
+        for i in &mut store.instances {
+            for (old, new) in [("Carbon 26.3", "26.3 PvP"), ("Carbon 1.8.9", "1.8.9 PvP")] {
+                if i.name == old {
+                    i.name = new.to_string();
+                    added = true;
+                }
+            }
+        }
         for (id, name, mc, loader, shaders) in defaults {
             if !store.instances.iter().any(|i| i.id == id) {
                 store.instances.push(Instance {

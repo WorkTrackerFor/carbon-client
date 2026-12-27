@@ -3,6 +3,9 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
+# 0) build carbon.jar from ports/ so the launcher never embeds a stale one
+& "$PSScriptRoot\build-hud.ps1"
+
 # 1) install tauri CLI once (idempotent)
 if (-not (Get-Command cargo-tauri -ErrorAction SilentlyContinue)) {
     cargo install tauri-cli --locked

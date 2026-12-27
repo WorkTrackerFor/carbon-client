@@ -1,6 +1,6 @@
-package com.lunarrs.glide26.mixin;
+package com.lunarrs.carbon26.mixin;
 
-import com.lunarrs.glide26.Glide26;
+import com.lunarrs.carbon.Config;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.client.DeltaTracker;
@@ -21,25 +21,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *  rebuilds requestedPostEffects each frame (vanilla adds END_OF_FRAME_POST_EFFECT
  *  plus player effects), extract() copies them into GameRenderState, and render()
  *  applies the chains after renderLevel()/blitEntityOutline() and before the GUI —
- *  the 26.x "world-render end hook". We queue glide:carbon_lite there and push the
+ *  the 26.x "world-render end hook". We queue carbon:carbon_lite there and push the
  *  live Saturation/Contrast/Vignette uniforms into the cached chain's std140 block.
  *  Purely screen-space; vanilla lighting and night vision pass through.
  *  Fail-soft: any shader/chain error disables the module once. */
 @Mixin(GameRenderer.class)
 public abstract class CarbonLiteMixin {
     private static final Identifier CARBON_LITE =
-            Identifier.fromNamespaceAndPath("glide", "carbon_lite");
+            Identifier.fromNamespaceAndPath("carbon", "carbon_lite");
     private static final String BLOCK = "CarbonLiteConfig";
-    private static boolean glide$failed;
+    private static boolean carbon$failed;
 
     @Shadow private java.util.List<Identifier> requestedPostEffects;
 
     @Inject(method = "update", at = @At("TAIL"))
-    private void glide$carbonLite(DeltaTracker tracker, CallbackInfo ci) {
-        if (glide$failed) return;
+    private void carbon$carbonLite(DeltaTracker tracker, CallbackInfo ci) {
+        if (carbon$failed) return;
         try {
-            var cfg = Glide26.State.CURRENT;
-            if (!cfg.enabled || !cfg.on("carbonLite")) return;
+            Config cfg = Config.CURRENT;
+            if (!cfg.enabled() || !cfg.on("carbonLite")) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null) return;
             float sat = (float) cfg.setting("carbonLite", "saturation", 1.12);
@@ -51,8 +51,8 @@ public abstract class CarbonLiteMixin {
             PostChain chain = mc.getShaderManager()
                     .getPostChain(CARBON_LITE, LevelTargetBundle.MAIN_TARGETS);
             if (chain == null) return;
-            for (PostPass pass : ((PostChainAccessorMixin) chain).glide$passes()) {
-                GpuBuffer buf = ((PostPassAccessorMixin) pass).glide$customUniforms().get(BLOCK);
+            for (PostPass pass : ((PostChainAccessorMixin) chain).carbon$passes()) {
+                GpuBuffer buf = ((PostPassAccessorMixin) pass).carbon$customUniforms().get(BLOCK);
                 if (buf == null) continue;
                 try (var view = buf.map(false, true)) {
                     Std140Builder b = Std140Builder.intoBuffer(view.data());
@@ -62,9 +62,8 @@ public abstract class CarbonLiteMixin {
                 }
             }
         } catch (Throwable t) {
-            glide$failed = true;
-            Glide26.State.CURRENT.modules.put("carbonLite", false);
-            System.err.println("[glide26] CarbonLite disabled (shader error): " + t);
+            carbon$failed = true;
+            System.err.println("[carbon26] CarbonLite disabled (shader error): " + t);
         }
     }
 }

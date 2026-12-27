@@ -1,63 +1,65 @@
-# LunarRs — Lunar-style Minecraft Java client & launcher (Rust + Tauri)
+# Carbon Client
 
-Dark, minimal launcher that runs **real, isolated Fabric / NeoForge / Vanilla instances**
-with mod / shaderpack / resourcepack management, a Performance Preset, JVM flag presets,
-and HUD-config export for a companion Fabric HUD mod.
+A Minecraft Java launcher and in-game client for Windows, built with Rust and Tauri,
+focused on PvP on **1.8.9** and **26.3**.
 
-## Project tree
+## What you get
 
+- Two ready-made profiles, **1.8.9 PvP** (Forge) and **26.3 PvP** (Fabric). The launcher
+  downloads both versions on first start.
+- `carbon.jar` built into the launcher and written into both profiles on every launch.
+- One Carbon menu and HUD on both versions. Press **Right Shift** in game.
+
+| Feature | 1.8.9 | 26.3 |
+|---|---|---|
+| FPS, ping, coordinates, direction, speed, clock, memory, server | yes | yes |
+| Keystrokes and CPS | yes | yes |
+| Zoom (hold C), FOV changer, toggle sprint, fullbright | yes | yes |
+| Damage tint, CarbonLite colour shader (off by default) | yes | yes |
+| Armor and potion status, crosshair, auto respawn | yes | no |
+| Scroll to adjust zoom | yes | no |
+
+## Performance
+
+- **26.3:** Sodium, Lithium, FerriteCore, Fabric API, ImmediatelyFast, Entity Culling,
+  BadOptimizations and Krypton, downloaded from Modrinth when a build is available.
+  Iris is added when shaders are on.
+- **1.8.9:** faster video settings (VBOs, fast graphics, no smooth lighting or clouds)
+  and a 3 GB cap on automatic memory. OptiFine is not included.
+- **JVM:** G1 tuning presets, plus compact object headers on Java 25.
+
+## Requirements
+
+- Windows 10 or 11
+- **Java 8** (for 1.8.9) and **Java 25** (for 26.3), installed separately
+- Internet access on first start
+
+## Build the installer
+
+You need Rust, JDK 8, JDK 25, Gradle 9.4 or newer on `PATH`, and Gradle 2.14 in
+`%USERPROFILE%\jdks\gradle-2.14`.
+
+```powershell
+.\build-setup.ps1
 ```
-lunar-rs/
-├── Cargo.toml                  # workspace (members: src-tauri)
-├── build-setup.ps1             # -> dist\LunarRs-setup.exe (NSIS)
-├── NEXT.md                     # handoff notes for next chat
-├── src-tauri/
-│   ├── Cargo.toml
-│   ├── build.rs
-│   ├── tauri.conf.json         # NSIS bundle, WebView2 bootstrapper
-│   ├── capabilities/default.json
-│   ├── icons/                  # icon.png / icon.ico
-│   └── src/
-│       ├── main.rs             # tauri::Builder + command registration
-│       ├── instance.rs         # profiles, isolated gameDirs, secrets, session
-│       ├── mods.rs             # .jar <-> .jar.disabled, Performance Preset, Modrinth downloads
-│       ├── launcher.rs         # Java detection, lib/asset resolution, JVM presets, log streaming
-│       └── commands.rs         # Tauri command surface
-└── frontend/                   # zero-npm vanilla UI (withGlobalTauri)
-    ├── index.html              # Home / Instances & Mods / Launch Logs views
-    ├── styles.css              # dark Lunar-like theme
-    └── app.js                  # frontend state + components
-```
 
-## State locations (nothing hardcoded)
+This builds both `carbon.jar` files from `ports/`, then writes the installer to
+`dist\Carbon-setup.exe`. To build only the jars, run `.\build-hud.ps1`.
 
-| What | Where |
+> **Status:** the jars committed in `src-tauri/resources` are still the previous build
+> under the new name. Run the script above before you share an installer. The current
+> mod source has not been compiled against Minecraft or tested in game yet.
+
+## Layout
+
+| Path | Contents |
 |---|---|
-| Instances registry + per-instance gameDir | `%APPDATA%\LunarRs\instances.json`, `%APPDATA%\LunarRs\instances\<id>\` |
-| Secrets (token/uuid/name) | `%APPDATA%\LunarRs\secrets\session.json` |
-| Shared mod cache | `%APPDATA%\LunarRs\mod-cache\` |
-| Vanilla libs/versions/assets | `%APPDATA%\.minecraft` (shared) |
+| `src-tauri/` | Launcher (Rust): profiles, downloads, accounts, launch |
+| `frontend/` | Launcher interface (HTML, CSS, JavaScript) |
+| `ports/common/` | Menu, HUD and settings shared by both versions |
+| `ports/1.8.9-forge/` | Carbon for 1.8.9 |
+| `ports/26.3-fabric/` | Carbon for 26.3 |
+| `src-tauri/hud-mod/` | Earlier 1.21.1 mod, no longer shipped |
 
-## Verify (PowerShell, from repo root)
-
-```powershell
-cargo check --workspace          # compile engine + app
-cargo test  --workspace          # (add unit tests; see NEXT.md)
-cargo tauri dev                  # live dev window (needs WebView2 runtime)
-.\build-setup.ps1                # build dist\LunarRs-setup.exe
-```
-
-First launch: create instance → set session (future UI; file-based for now):
-```powershell
-'{"name":"Steve","uuid":"...","token":"..."}' | Set-Content "$env:APPDATA\LunarRs\secrets\session.json"
-```
-
-## Notes
-
-- JVM presets: **Safe** (G1, 50 ms pause target, parallel ref proc) vs **Performance**
-  (extra G1 tuning). No cargo-culted flags. RAM slider, 0 = auto (50% of physical RAM).
-- **Glide — FPS Boost** (the performance preset) installs Sodium + Lithium + FerriteCore
-  (+ Iris when shaders on), Fabric loader for fabric profiles; user mods untouched.
-- Cracked/offline play: toggle on Home, optional username; session UUID is the
-  vanilla-compatible MD5 `OfflinePlayer:` hash, so cracked servers match.
-- Logs stream from the real child process via `log-line` Tauri events.
+User data lives in `%APPDATA%\CarbonClient` (`%APPDATA%\LunarRs` if it already exists).
+In-game settings are saved to each profile's `config\carbon.json`.

@@ -94,7 +94,7 @@ pub fn toggle(dir: &Path, file: &str) -> Result<ModEntry> {
 // ---------------- Carbon Boost ----------------
 
 /// Bump when the stack below changes so existing instances get re-checked.
-const STACK_VERSION: u32 = 2;
+const STACK_VERSION: u32 = 3;
 const MANIFEST: &str = "carbon-boost.json";
 /// The version pins below were checked for this Minecraft version only.
 const PINNED_MC: &str = "1.21.1";
@@ -154,7 +154,10 @@ struct Download {
 /// Sodium Extra's newest build expects a newer Sodium than Iris pins, so it
 /// sits out while shaders are on. Iris sits out while they are off.
 fn wanted(m: &BoostMod, mc_version: &str, loader: &str, shaders: bool) -> bool {
-    if !m.core && (mc_version != PINNED_MC || loader != "fabric") {
+    // Extras checked on Modrinth for 26.3: a build exists and needs at most Fabric API.
+    let on_263 = mc_version == "26.3"
+        && matches!(m.mod_id, "immediatelyfast" | "entityculling" | "badoptimizations" | "krypton");
+    if !m.core && (loader != "fabric" || (mc_version != PINNED_MC && !on_263)) {
         return false;
     }
     if loader != "fabric" && m.mod_id == "fabric-api" {
@@ -181,7 +184,7 @@ pub fn install_preset(
 ) -> Result<Vec<ModEntry>> {
     let mods = sub_dir(game_dir, Kind::Mods);
     fs::create_dir_all(&mods)?;
-    ensure_core(game_dir, cache_dir, mc_version, loader)?;
+    ensure_core(game_dir, mc_version, loader)?;
 
     if !matches!(loader, "fabric" | "neoforge" | "forge") {
         anyhow::bail!("Carbon Boost needs a modded profile (Fabric, Forge or NeoForge)");
@@ -457,7 +460,7 @@ fn apply(
 }
 
 /// Lunar-style closed ecosystem: in Carbon-managed profiles retire every jar
-/// that is not part of the current manifest (the GLIDE core jar is ours and
+/// that is not part of the current manifest (carbon.jar is ours and
 /// stays). User-added mods belong in their own Custom profile instead.
 fn prune(game_dir: &Path, manifest: &Manifest) -> Result<()> {
     let mods = sub_dir(game_dir, Kind::Mods);
@@ -469,7 +472,7 @@ fn prune(game_dir: &Path, manifest: &Manifest) -> Result<()> {
         .cloned()
         .collect();
     for e in list_files(&mods)? {
-        if e.display == "glide.jar" || allowed.contains(&e.display) {
+        if e.display == "carbon.jar" || allowed.contains(&e.display) {
             continue;
         }
         fs::create_dir_all(&retired)?;
@@ -493,9 +496,23 @@ const ULTRA_OPTIONS: &[(&str, &str)] = &[
     ("particles", "2"),
 ];
 
-fn ultra_options(text: &str) -> String {
+/// 1.8.9 uses different keys; VBOs are the big frame-rate win there.
+const ULTRA_OPTIONS_189: &[(&str, &str)] = &[
+    ("maxFps", "260"),
+    ("enableVsync", "false"),
+    ("useVbo", "true"),
+    ("fboEnable", "true"),
+    ("fancyGraphics", "false"),
+    ("ao", "0"),
+    ("renderClouds", "false"),
+    ("particles", "2"),
+    ("mipmapLevels", "2"),
+];
+
+fn ultra_options(text: &str, mc_version: &str) -> String {
+    let set = if mc_version == "1.8.9" { ULTRA_OPTIONS_189 } else { ULTRA_OPTIONS };
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    for (key, value) in ULTRA_OPTIONS {
+    for (key, value) in set {
         let prefix = format!("{key}:");
         let line = format!("{key}:{value}");
         match lines.iter_mut().find(|l| l.starts_with(&prefix)) {
@@ -507,26 +524,31 @@ fn ultra_options(text: &str) -> String {
 }
 
 /// Rewrite options.txt for speed. The first run keeps a copy of the original.
-pub fn apply_ultra_options(game_dir: &Path) -> Result<()> {
+/// 1.8.9 gets the file seeded so the very first launch is already tuned.
+pub fn apply_ultra_options(game_dir: &Path, mc_version: &str) -> Result<()> {
     let path = game_dir.join("options.txt");
-    let text = fs::read_to_string(&path)
-        .context("no options.txt yet: start this profile once, close the game, then try again")?;
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(_) if mc_version == "1.8.9" => String::new(),
+        Err(err) => {
+            return Err(err).context("no options.txt yet: start this profile once, close the game, then try again")
+        }
+    };
+    fs::create_dir_all(game_dir)?;
     let backup = game_dir.join("options.txt.before-ultra");
     if !backup.exists() {
         fs::write(&backup, &text)?;
     }
-    fs::write(&path, ultra_options(&text))?;
+    fs::write(&path, ultra_options(&text, mc_version))?;
     Ok(())
 }
 
 // ---------------- Core module jar ----------------
 
-/// Deploy the central GLIDE jar for this target into the instance's mods
-/// folder as glide.jar. Source name comes from glide_config::glide_jar_for
-/// (1.8.9-forge / 26.3-fabric / 1.21.1-fabric). Retires the legacy hud jar.
-/// No-op (fail-soft) when no jar was built for the target yet, or the one
-/// already deployed is newer than the cache copy — launcher stays playable.
-pub fn ensure_core(game_dir: &Path, cache_dir: &Path, mc_version: &str, loader: &str) -> Result<()> {
+/// Write the Carbon jar built into this launcher to the instance's mods folder
+/// as carbon.jar, replacing any older copy. Embedding it means every install
+/// has it, with no download or resource lookup. No-op for other targets.
+pub fn ensure_core(game_dir: &Path, mc_version: &str, loader: &str) -> Result<()> {
     let mods = sub_dir(game_dir, Kind::Mods);
     fs::create_dir_all(&mods)?;
     let legacy = mods.join("lunarrs-hud.jar");
@@ -539,21 +561,20 @@ pub fn ensure_core(game_dir: &Path, cache_dir: &Path, mc_version: &str, loader: 
     if stray_loader.exists() {
         let _ = fs::remove_file(&stray_loader);
     }
-    let Some(src_name) = crate::glide_config::glide_jar_for(mc_version, loader) else {
-        eprintln!("[glide] no core jar for {mc_version}/{loader} — skipping");
+    let Some(jar) = crate::carbon_config::carbon_jar_for(mc_version, loader) else {
         return Ok(());
     };
-    let src = cache_dir.join(src_name);
-    let dst = mods.join("glide.jar");
-    if src.exists() {
-        let newer = match (fs::metadata(&src), fs::metadata(&dst)) {
-            (Ok(s), Ok(d)) => s.modified().unwrap_or(s.created().unwrap_or(std::time::SystemTime::UNIX_EPOCH))
-                <= d.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
-            _ => false,
-        };
-        if !dst.exists() || !newer {
-            fs::copy(&src, &dst)?;
-        }
+    // The pre-rename jar would load next to carbon.jar: set it aside.
+    let old = mods.join("glide.jar");
+    if old.exists() {
+        let retired = game_dir.join("mods-retired");
+        fs::create_dir_all(&retired)?;
+        fs::rename(&old, retired.join("glide.jar"))
+            .context("could not retire glide.jar (is the game still running?)")?;
+    }
+    let dst = mods.join("carbon.jar");
+    if fs::read(&dst).map_or(true, |current| current != jar) {
+        fs::write(&dst, jar).context("could not write carbon.jar (is the game still running?)")?;
     }
     Ok(())
 }
@@ -637,7 +658,7 @@ mod tests {
 
     #[test]
     fn ultra_options_replaces_and_appends() {
-        let out = ultra_options("version:3955\nmaxFps:60\nfov:0.0\n");
+        let out = ultra_options("version:3955\nmaxFps:60\nfov:0.0\n", "26.3");
         assert!(out.starts_with("version:3955\nmaxFps:260\nfov:0.0\n"));
         assert!(out.contains("\nrenderClouds:\"false\"\n"));
     }
@@ -665,17 +686,54 @@ mod tests {
     fn closed_ecosystem_retires_stray_jars() {
         let dir = temp("closed");
         let mods = dir.join("mods");
-        jar(&mods.join("glide.jar"), "glide");
+        jar(&mods.join("carbon.jar"), "carbon");
         jar(&mods.join("stray.jar"), "stray");
         // carbon profile, 1.8.9: empty stack -> every non-core jar gets retired
         install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false, true).unwrap();
         assert!(!mods.join("stray.jar").exists());
         assert!(dir.join("mods-retired/stray.jar").exists());
-        assert!(mods.join("glide.jar").exists(), "core jar must survive");
+        assert!(mods.join("carbon.jar").exists(), "core jar must survive");
         // up-to-date-manifest path must still prune strays added later
         jar(&mods.join("stray2.jar"), "stray2");
         install_preset(&dir, &dir.join("mod-cache"), "1.8.9", "fabric", false, true).unwrap();
         assert!(!mods.join("stray2.jar").exists());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn carbon_jar_is_deployed_updated_and_replaces_glide() {
+        let dir = temp("core");
+        let mods = dir.join("mods");
+        jar(&mods.join("glide.jar"), "glide");
+        fs::write(mods.join("carbon.jar"), b"stale").unwrap();
+        ensure_core(&dir, "1.8.9", "forge").unwrap();
+        let want = crate::carbon_config::carbon_jar_for("1.8.9", "forge").unwrap();
+        assert_eq!(fs::read(mods.join("carbon.jar")).unwrap(), want);
+        assert!(!mods.join("glide.jar").exists());
+        assert!(dir.join("mods-retired/glide.jar").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn video_settings_are_seeded_for_189() {
+        let dir = temp("video-189");
+        apply_ultra_options(&dir, "1.8.9").unwrap();
+        let text = fs::read_to_string(dir.join("options.txt")).unwrap();
+        assert!(text.contains("useVbo:true\n"));
+        assert!(apply_ultra_options(&dir.join("new"), "26.3").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pvp_263_gets_the_extra_boost_mods() {
+        let ids = |mc: &str, loader: &str| -> Vec<&str> {
+            STACK.iter().filter(|m| wanted(m, mc, loader, false)).map(|m| m.mod_id).collect()
+        };
+        let new = ids("26.3", "fabric");
+        for id in ["sodium", "lithium", "immediatelyfast", "entityculling", "badoptimizations", "krypton"] {
+            assert!(new.contains(&id), "{id} missing");
+        }
+        assert!(!new.contains(&"modernfix") && !new.contains(&"iris"));
+        assert!(!ids("1.8.9", "forge").contains(&"krypton"));
     }
 }

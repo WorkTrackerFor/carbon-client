@@ -1,5 +1,6 @@
-package com.lunarrs.glide189;
+package com.lunarrs.carbon189;
 
+import com.lunarrs.carbon.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.shader.Framebuffer;
@@ -23,10 +24,10 @@ import java.io.IOException;
  *
  * Shader files (resolved by ShaderManager/ShaderLoader under the hardcoded
  * minecraft namespace "shaders/program/<name>"):
- *   assets/minecraft/shaders/program/glide/carbon_lite.{json,vsh,fsh}
+ *   assets/minecraft/shaders/program/carbon/carbon_lite.{json,vsh,fsh}
  */
 public final class CarbonLitePass {
-    private static final String PROGRAM = "glide/carbon_lite";
+    private static final String PROGRAM = "carbon/carbon_lite";
 
     private Shader shader;
     /** Scratch target so the pass never samples and writes mc's framebuffer at once. */
@@ -34,8 +35,8 @@ public final class CarbonLitePass {
     private boolean broken;
 
     public void renderWorldLast(Minecraft mc, float partialTicks) {
-        State189 cfg = State189.CURRENT;
-        if (!cfg.enabled || !cfg.on("carbonLite") || broken) return;
+        Config cfg = Config.CURRENT;
+        if (!cfg.enabled() || !cfg.on("carbonLite") || broken) return;
 
         double sat = cfg.setting("carbonLite", "saturation", 1.12);
         double con = cfg.setting("carbonLite", "contrast", 1.06);
@@ -95,9 +96,8 @@ public final class CarbonLitePass {
             GlStateManager.bindTexture(0);
         } catch (Throwable t) {
             broken = true;
-            System.err.println("[glide189] CarbonLite pass failed, disabling module: " + t);
-            cfg.modules.put("carbonLite", false);
-            State189.save(cfg);
+            System.err.println("[carbon189] CarbonLite pass failed, disabling module: " + t);
+            if (cfg.on("carbonLite")) cfg.toggle("carbonLite");
         }
     }
 

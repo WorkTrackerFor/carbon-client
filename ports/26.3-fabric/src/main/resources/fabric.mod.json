@@ -1,18 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "glide",
+  "id": "carbon",
   "version": "${version}",
-  "name": "GLIDE (26.3 port)",
-  "description": "Carbon/GLIDE core for Minecraft 26.3 (Fabric, Mojang names). Same config/glide.json (glide/v2) as the 1.21.1 build. Subset port: HUD text modules, CPS, damage tint, FOV/zoom/fullbright, toggle sprint, click GUI.",
-  "authors": ["Carbon"],
+  "name": "Carbon",
+  "description": "Carbon client for Minecraft 26.3: module menu, HUD, keystrokes, zoom, toggle sprint.",
+  "authors": [
+    "Carbon"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "client": ["com.lunarrs.glide26.Glide26"]
+    "client": [
+      "com.lunarrs.carbon26.Carbon26"
+    ]
   },
-  "mixins": ["glide26.mixins.json"],
+  "mixins": [
+    "carbon.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.4",
-    "minecraft": ">=26.1"
+    "minecraft": "~26.3"
   }
 }

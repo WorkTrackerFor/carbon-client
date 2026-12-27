@@ -1,10 +1,10 @@
-//! glide_config.rs — canonical glide/v2 config + per-version core jar dispatch.
+//! carbon_config.rs — canonical carbon/v2 config + per-version core jar dispatch.
 //!
 //! Rust owns this because it is pure data logic (schema, clamps, presets,
 //! which jar belongs to which MC version) shared by the launcher UI and
-//! written to `config/glide.json`. The in-game Java mod only renders/toggles;
-//! it reads the same file, so 1.21.1 / 26.3 (Fabric) and 1.8.9 (Forge)
-//! ports all consume one schema.
+//! written to `config/carbon.json`. The in-game Java mod only renders/toggles;
+//! it reads the same file, so the 26.3 (Fabric) and 1.8.9 (Forge)
+//! ports consume one schema.
 
 use serde_json::{json, Map, Value};
 
@@ -16,7 +16,7 @@ pub struct ModuleDef {
     pub default_on: bool,
 }
 
-/// Registry mirrored in the Java mod (`Glide.MODULES`). Keep ids in sync.
+/// Registry mirrored in the Java mod (`Modules.ALL`). Keep ids in sync.
 pub const MODULES: &[ModuleDef] = &[
     // HUD
     ModuleDef { id: "fps", label: "FPS", category: "HUD", default_on: true },
@@ -41,7 +41,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "crosshair", label: "Custom crosshair", category: "Render", default_on: true },
     ModuleDef { id: "fullbright", label: "Fullbright", category: "Render", default_on: true },
     ModuleDef { id: "saturation", label: "Saturation", category: "Render", default_on: false },
-    ModuleDef { id: "carbonLite", label: "CarbonLite Shader", category: "Render", default_on: true },
+    ModuleDef { id: "carbonLite", label: "CarbonLite Shader", category: "Render", default_on: false },
     ModuleDef { id: "oldAnimations", label: "Old animations (1.7)", category: "Render", default_on: false },
     ModuleDef { id: "hurtCam", label: "Hurt camera", category: "Render", default_on: true },
     // Player
@@ -145,7 +145,7 @@ pub fn normalize_settings(input: &Value) -> Value {
     Value::Object(out)
 }
 
-/// Build the full glide/v2 document. `overrides` (module->bool) wins over the
+/// Build the full carbon/v2 document. `overrides` (module->bool) wins over the
 /// preset, which wins over defaults. Legacy v1 callers still work: they pass
 /// the five old booleans as overrides and get a v2 file back.
 pub fn build_config(
@@ -185,7 +185,7 @@ pub fn build_config_key(
         }
     }
     json!({
-        "$schema": "glide/v2",
+        "$schema": "carbon/v2",
         "enabled": true,
         "preset": if preset.is_empty() { "custom" } else { preset },
         "modules": Value::Object(modules),
@@ -198,15 +198,15 @@ pub fn build_config_key(
     })
 }
 
-/// Which core jar (in mod-cache) belongs to a target. The deployed file is
-/// always installed as `glide.jar`; only the cache source differs per port.
-/// 1.8.9 = Forge (Java 8 runtime, separate loader), 26.x = Fabric on the
-/// unobfuscated Mojang-names code (Java 25), 1.21.1 = current Fabric build.
-pub fn glide_jar_for(mc_version: &str, loader: &str) -> Option<&'static str> {
+/// Carbon jars built from ports/, compiled into the launcher.
+const JAR_189: &[u8] = include_bytes!("../resources/carbon-1.8.9-forge.jar");
+const JAR_263: &[u8] = include_bytes!("../resources/carbon-26.3-fabric.jar");
+
+/// The carbon.jar for a target. Only 1.8.9 (Forge) and 26.3 (Fabric) ship one.
+pub fn carbon_jar_for(mc_version: &str, loader: &str) -> Option<&'static [u8]> {
     match (mc_version, loader) {
-        ("1.8.9", "forge") => Some("glide-1.8.9-forge.jar"),
-        (v, "fabric") if v.starts_with("26.") => Some("glide-26.3-fabric.jar"),
-        ("1.21.1", "fabric") => Some("glide.jar"),
+        ("1.8.9", "forge") => Some(JAR_189),
+        (v, "fabric") if v == "26.3" || v.starts_with("26.3.") => Some(JAR_263),
         _ => None,
     }
 }
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn pvp_preset_turns_on_genuinely_important_modules() {
         let c = build_config("pvp", &Map::new(), &json!({}), 250, "son");
-        assert_eq!(c["$schema"], "glide/v2");
+        assert_eq!(c["$schema"], "carbon/v2");
         for id in ["cps", "keystrokes", "combo", "damageTint", "oldAnimations"] {
             assert_eq!(c["modules"][id], true, "{id}");
         }
@@ -260,11 +260,11 @@ mod tests {
 
     #[test]
     fn jar_dispatch_covers_all_three_targets() {
-        assert_eq!(glide_jar_for("1.8.9", "forge"), Some("glide-1.8.9-forge.jar"));
-        assert_eq!(glide_jar_for("26.3", "fabric"), Some("glide-26.3-fabric.jar"));
-        assert_eq!(glide_jar_for("26.4.1", "fabric"), Some("glide-26.3-fabric.jar"));
-        assert_eq!(glide_jar_for("1.21.1", "fabric"), Some("glide.jar"));
-        assert_eq!(glide_jar_for("1.20.1", "fabric"), None);
-        assert_eq!(glide_jar_for("1.8.9", "fabric"), None);
+        assert!(carbon_jar_for("1.8.9", "forge").is_some());
+        assert!(carbon_jar_for("26.3", "fabric").is_some());
+        assert!(carbon_jar_for("26.3.1", "fabric").is_some());
+        assert!(carbon_jar_for("26.4", "fabric").is_none());
+        assert!(carbon_jar_for("1.21.1", "fabric").is_none());
+        assert!(carbon_jar_for("1.8.9", "fabric").is_none());
     }
 }

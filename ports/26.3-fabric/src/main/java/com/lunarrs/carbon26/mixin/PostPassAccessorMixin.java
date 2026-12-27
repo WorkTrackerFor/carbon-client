@@ -1,4 +1,4 @@
-package com.lunarrs.glide26.mixin;
+package com.lunarrs.carbon26.mixin;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.client.renderer.PostPass;
@@ -10,5 +10,5 @@ import java.util.Map;
 @Mixin(PostPass.class)
 public interface PostPassAccessorMixin {
     @Accessor("customUniforms")
-    Map<String, GpuBuffer> glide$customUniforms();
+    Map<String, GpuBuffer> carbon$customUniforms();
 }
