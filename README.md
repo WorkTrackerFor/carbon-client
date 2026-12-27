@@ -3,6 +3,12 @@
 A Minecraft Java launcher and in-game client for Windows, built with Rust and Tauri,
 focused on PvP on **1.8.9** and **26.3**.
 
+## Download
+
+Get `Carbon-Client-setup.exe` from the
+[latest release](https://github.com/WorkTrackerFor/carbon-client/releases).
+The installer is unsigned, so Windows may show a warning.
+
 ## What you get
 
 - Two ready-made profiles, **1.8.9 PvP** (Forge) and **26.3 PvP** (Fabric). The launcher
@@ -46,9 +52,9 @@ You need Rust, JDK 8, JDK 25, Gradle 9.4 or newer on `PATH`, and Gradle 2.14 in
 This builds both `carbon.jar` files from `ports/`, then writes the installer to
 `dist\Carbon-setup.exe`. To build only the jars, run `.\build-hud.ps1`.
 
-> **Status:** the jars committed in `src-tauri/resources` are still the previous build
-> under the new name. Run the script above before you share an installer. The current
-> mod source has not been compiled against Minecraft or tested in game yet.
+GitHub does the same on every push to the `carbon-client` branch
+(`.github/workflows/release.yml`) and publishes the installer as a pre-release.
+The jars in `src-tauri/resources` are an earlier build; both routes replace them.
 
 ## Layout
 

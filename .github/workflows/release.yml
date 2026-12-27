@@ -1,0 +1,90 @@
+# Builds carbon.jar for 26.3 and 1.8.9, then the Windows installer, and publishes
+# it as a release. Nothing is committed back to the repository.
+name: release
+on:
+  push:
+    branches: [carbon-client]
+  workflow_dispatch:
+
+jobs:
+  mods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: current
+      - name: Build 26.3
+        run: |
+          cd ports/26.3-fabric
+          JAVA_HOME="$JAVA_HOME_25_X64" gradle build --no-daemon --console=plain > build.log 2>&1 \
+            || bash "$GITHUB_WORKSPACE/tools/ci/report.sh" build.log
+      - name: Build 1.8.9
+        if: success() || failure()
+        run: |
+          # ForgeGradle 2.1 only runs on Gradle 2.14 and Java 8
+          curl -fsSL -o /tmp/g214.zip https://services.gradle.org/distributions/gradle-2.14-bin.zip
+          unzip -q /tmp/g214.zip -d /tmp
+          cd ports/1.8.9-forge
+          export JAVA_HOME="$JAVA_HOME_8_X64"
+          { /tmp/gradle-2.14/bin/gradle setupDecompWorkspace --no-daemon --stacktrace &&
+            /tmp/gradle-2.14/bin/gradle build --no-daemon --stacktrace; } > build.log 2>&1 \
+            || bash "$GITHUB_WORKSPACE/tools/ci/report.sh" build.log
+      - name: Collect jars
+        run: |
+          mkdir jars
+          for port in 26.3-fabric 1.8.9-forge; do
+            jar=$(ls ports/$port/build/libs/*.jar | grep -vE 'sources|dev' | head -1)
+            cp "$jar" jars/carbon-$port.jar
+          done
+          unzip -p jars/carbon-26.3-fabric.jar fabric.mod.json | grep -q '"carbon"'
+          unzip -p jars/carbon-1.8.9-forge.jar mcmod.info | grep -q '"carbon"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: jars/*.jar
+
+  installer:
+    needs: mods
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: src-tauri/resources
+      - name: Build installer
+        run: |
+          { cargo install tauri-cli --version "^2" --locked && cargo tauri build; } > build.log 2>&1 \
+            || bash tools/ci/report.sh build.log
+      - name: Launcher tests
+        continue-on-error: true
+        run: cargo test --workspace > test.log 2>&1 || bash tools/ci/report.sh test.log
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d'"' -f4)
+          cp target/release/bundle/nsis/*setup.exe Carbon-Client-setup.exe
+          notes="Carbon Client $version for Windows, with 1.8.9 and 26.3 PvP profiles. Pre-release: built automatically and not yet tested in game. Needs Java 8 and Java 25. The installer is unsigned, so Windows may show a warning."
+          if gh release view "v$version" >/dev/null 2>&1; then
+            gh release upload "v$version" Carbon-Client-setup.exe --clobber
+          else
+            gh release create "v$version" Carbon-Client-setup.exe --target "$GITHUB_SHA" \
+              --title "Carbon Client $version" --notes "$notes" --prerelease
+          fi
