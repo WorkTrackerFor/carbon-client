@@ -16,7 +16,7 @@
         <path d="M12 9.4L14.6 12L12 14.6L9.4 12Z" fill="#3ee6c4" fill-opacity="0.9"/>
       </svg>
       <span class="tb-title" data-tauri-drag-region>CARBON</span>
-      <span class="tb-ver" data-tauri-drag-region>CLIENT 0.5.0</span>
+      <span class="tb-ver" data-tauri-drag-region>CLIENT 0.5.1</span>
     </div>
     <div class="tb-right">
       <button id="win-min" class="winbtn" title="Minimize" aria-label="Minimize">
@@ -136,9 +136,12 @@
           <div class="card">
             <div class="card-head">
               <h2>Updates</h2>
-              <span class="tag">v0.5.0</span>
+              <span class="tag">v0.5.1</span>
             </div>
             <div class="changelog">
+              <div class="logrow"><span class="chip fixed">Fix</span> 26.3 FPS stutter: stable frame cap (default 260, slider 60-1000) and above-normal process priority instead of starving the NVIDIA driver</div>
+              <div class="logrow"><span class="chip fixed">Fix</span> Fullbright no longer writes 15.0 into Brightness, so options save cleanly on 26.3</div>
+              <div class="logrow"><span class="chip fixed">Fix</span> Removed the missing minecraft:end_of_frame post-effect warning; Iris only installs when a shader pack is actually present</div>
               <div class="logrow"><span class="chip changed">UI</span> Jett restyle: matte black, semi-transparent panels, square corners, diamond logo (launcher + in-game)</div>
               <div class="logrow"><span class="chip added">New</span> CarbonLite shader — low-end one-pass grade, night-vision safe, PvP clean (Render module)</div>
               <div class="logrow"><span class="chip added">New</span> CarbonBoost Autotune — Carbon's own self-tuning perf mod (Right-Shift menu, config/carbon.json)</div>

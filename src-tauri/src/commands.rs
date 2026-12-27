@@ -279,8 +279,11 @@ pub async fn install_preset(
     tauri::async_runtime::spawn_blocking(move || {
         let e = Engine { data_dir, mc_dir };
         let inst = e.instance(&id).ok_or("no such instance")?;
+        let game_dir = e.game_dir(&id);
+        // Iris only pays off when there is a pack to load.
+        let shaders = shaders && mods::has_shaderpack(&game_dir);
         mods::install_preset(
-            &e.game_dir(&id),
+            &game_dir,
             &e.data_dir.join("mod-cache"),
             &inst.mc_version,
             &inst.loader,
@@ -399,12 +402,17 @@ fn launch_blocking(
                 let _ = app.emit("log-line", json!({ "pid": 0, "line": line }));
             };
             log("[launcher] checking Carbon Boost mods...".into());
+            // Shaders toggle on but no pack installed: skip Iris, use Sodium Extra.
+            let effective_shaders = shaders && mods::has_shaderpack(&gd);
+            if shaders && !effective_shaders {
+                log("[launcher] no shader pack found; Iris stays off".into());
+            }
             if let Err(err) = mods::install_preset(
-                &e.game_dir(&id),
+                &gd,
                 &e.data_dir.join("mod-cache"),
                 &inst.mc_version,
                 &inst.loader,
-                shaders,
+                effective_shaders,
                 inst.carbon,
             ) {
                 log(format!("[launcher] Carbon Boost skipped: {err}"));

@@ -58,6 +58,8 @@ public final class Menu {
             new Tune("entityCull", "distance", "Draw distance", 16, 128, 4, 48) });
         TUNE.put("particleCull", new Tune[] {
             new Tune("particleCull", "perTick", "Particles per tick", 0, 200, 5, 40) });
+        TUNE.put("fpsUnlock", new Tune[] {
+            new Tune("fpsUnlock", "limit", "Frame cap", 60, 1000, 10, 260) });
         TUNE.put("fpsLimitUnfocused", new Tune[] {
             new Tune("fpsLimitUnfocused", "fps", "Background FPS", 5, 60, 5, 30) });
         TUNE.put("autoTune", new Tune[] {

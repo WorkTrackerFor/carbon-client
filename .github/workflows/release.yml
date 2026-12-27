@@ -81,10 +81,11 @@ jobs:
         run: |
           version=$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d'"' -f4)
           cp target/release/bundle/nsis/*setup.exe Carbon-Client-setup.exe
-          notes="Carbon Client $version for Windows, with 1.8.9 and 26.3 PvP profiles. Pre-release: built automatically and not yet tested in game. Needs Java 8 and Java 25. The installer is unsigned, so Windows may show a warning."
+          notes="Carbon Client $version for Windows, with 1.8.9 and 26.3 PvP profiles. Needs Java 8 and Java 25. The installer is unsigned, so Windows may show a warning."
           if gh release view "v$version" >/dev/null 2>&1; then
             gh release upload "v$version" Carbon-Client-setup.exe --clobber
+            gh release edit "v$version" --prerelease=false --latest
           else
             gh release create "v$version" Carbon-Client-setup.exe --target "$GITHUB_SHA" \
-              --title "Carbon Client $version" --notes "$notes" --prerelease
+              --title "Carbon Client $version" --notes "$notes" --latest
           fi

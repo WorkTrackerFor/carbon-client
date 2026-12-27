@@ -16,14 +16,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MinecraftMixin {
     /** Death screen we already answered, so respawn is sent once per death. */
     @Unique private Screen carbon$respawnedFrom;
+    /** fpsUnlock state on the previous tick; vsync is dropped only on the rising edge. */
+    @Unique private boolean carbon$fpsUnlock;
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void carbon$tick(CallbackInfo ci) {
         Minecraft mc = (Minecraft) (Object) this;
         Config cfg = Config.CURRENT;
         if (mc.options != null) {
-            if (cfg.enabled() && cfg.on("fpsUnlock") && Boolean.TRUE.equals(mc.options.enableVsync().get()))
+            boolean unlock = cfg.enabled() && cfg.on("fpsUnlock");
+            // Drop vsync once when FPS unlock becomes active, then respect the
+            // player's own video setting again. Forcing it off every tick made
+            // stutter impossible to fix for anyone who wanted vsync back.
+            if (unlock && !carbon$fpsUnlock && Boolean.TRUE.equals(mc.options.enableVsync().get()))
                 mc.options.enableVsync().set(false);
+            carbon$fpsUnlock = unlock;
         }
         if (mc.player != null && mc.gui != null) {
             Screen current = ((GuiAccessorMixin) (Object) mc.gui).carbon$currentScreen();

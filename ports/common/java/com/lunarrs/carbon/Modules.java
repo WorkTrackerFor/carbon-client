@@ -75,7 +75,7 @@ public final class Modules {
         m("toggleSprint", "Toggle sprint", "Player", "Always sprint forward", true),
         m("autoRespawn", "Auto respawn", "Player", "Skip the death screen", true),
         // ---- Performance ----
-        m("fpsUnlock", "FPS unlock", "Performance", "No frame cap or vsync", true),
+        m("fpsUnlock", "FPS cap", "Performance", "Stable frame cap (default 260), vsync off once", true),
         modern("entityCull", "Entity culling", "Performance", "Skip far mobs and items", false),
         modern("particleCull", "Particle limit", "Performance", "Cap new particles per tick", false),
         modern("disableFog", "No fog", "Performance", "Removes distance fog", false),

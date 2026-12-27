@@ -36,9 +36,8 @@ public abstract class GuiMixin {
 
     @Unique private final Hud carbon$hud = new Hud();
     @Unique private final boolean[] carbon$keys = new boolean[7];
-    /** The player's own values while an override is active, otherwise null. */
+    /** The player's own FOV while zoom / FOV changer is active, otherwise null. */
     @Unique private Integer carbon$fov;
-    @Unique private Double carbon$gamma;
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void carbon$frame(DeltaTracker tracker, boolean renderDebug, boolean renderFpsOverlay, CallbackInfo ci) {
@@ -48,7 +47,8 @@ public abstract class GuiMixin {
         LocalPlayer p = mc.player;
 
         carbon$fov(mc, cfg);
-        carbon$gamma(mc, cfg);
+        // Fullbright is applied in LightmapGammaMixin, never by writing an
+        // out-of-range value into the Brightness option (26.3 validates [0,1]).
         if (!cfg.enabled()) return;
         if (cfg.on("toggleSprint") && mc.options.keyUp.isDown() && !mc.options.keyShift.isDown()
                 && p.getFoodData().getFoodLevel() > 6)
@@ -147,21 +147,6 @@ public abstract class GuiMixin {
         } else if (carbon$fov != null) {
             option.set(carbon$fov);
             carbon$fov = null;
-        }
-    }
-
-    @Unique
-    @SuppressWarnings("unchecked")
-    private void carbon$gamma(Minecraft mc, Config cfg) {
-        OptionInstance<Double> option = mc.options.gamma();
-        // set() rejects values above 1, so write the field directly
-        var raw = (OptionInstanceAccessorMixin<Double>) (Object) option;
-        if (cfg.enabled() && cfg.on("fullbright")) {
-            if (carbon$gamma == null) carbon$gamma = Math.min(1.0, option.get());
-            if (option.get() < 15.0) raw.carbon$setValue(15.0);
-        } else if (carbon$gamma != null) {
-            raw.carbon$setValue(carbon$gamma);
-            carbon$gamma = null;
         }
     }
 }

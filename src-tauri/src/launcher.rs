@@ -713,22 +713,24 @@ pub struct LaunchPlan {
     pub warm_jars: Vec<String>,
 }
 
-/// Raise the game process above everything else on the machine (Lunar/CM-class
-/// clients do the same; Windows then schedules MC ahead of background apps).
+/// Nudge the game process above normal (Lunar/CM-class clients do the same;
+/// Windows then schedules Minecraft ahead of background apps). Deliberately
+/// NOT HIGH_PRIORITY_CLASS: on hybrid-graphics laptops that starves the desktop
+/// compositor and GPU driver threads and shows up as constant FPS stutter.
 #[cfg(windows)]
-fn set_priority_high(pid: u32) {
+fn set_priority_above_normal(pid: u32) {
     use windows_sys::Win32::System::Threading::{
-        OpenProcess, SetPriorityClass, HIGH_PRIORITY_CLASS, PROCESS_SET_INFORMATION,
+        OpenProcess, SetPriorityClass, ABOVE_NORMAL_PRIORITY_CLASS, PROCESS_SET_INFORMATION,
     };
     unsafe {
         let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
         if !h.is_null() {
-            SetPriorityClass(h, HIGH_PRIORITY_CLASS);
+            SetPriorityClass(h, ABOVE_NORMAL_PRIORITY_CLASS);
         }
     }
 }
 #[cfg(not(windows))]
-fn set_priority_high(_pid: u32) {}
+fn set_priority_above_normal(_pid: u32) {}
 
 /// Warm the OS file cache: read every classpath jar in parallel so the game's
 /// first world join doesn't stall on disk reads.
@@ -917,7 +919,7 @@ pub fn spawn(plan: &LaunchPlan) -> Result<(u32, Receiver<String>)> {
         .spawn()
         .with_context(|| format!("failed to start java: {}", plan.java))?;
     let pid = child.id();
-    set_priority_high(pid);
+    set_priority_above_normal(pid);
     let warm = plan.warm_jars.clone();
     std::thread::spawn(move || warm_jars(&warm));
     let (tx, rx) = std::sync::mpsc::channel();
@@ -1067,6 +1069,12 @@ mod dbg_args_tests {
     #[test]
     fn print_username_args() {
         let engine = Engine::new().unwrap();
+        // CI runners have no installed game version; the argument assembly
+        // checks below only make sense where the version json exists.
+        if !crate::versions::version_json_path(&engine, "1.21.1", "fabric").is_file() {
+            eprintln!("skipping print_username_args: 1.21.1 fabric is not installed");
+            return;
+        }
         let inst = Instance {
             id: "dbg".into(),
             name: "Dbg".into(),
@@ -1095,6 +1103,12 @@ mod dbg_args_tests {
     #[test]
     fn carbon_189_plan_resolves_arch_natives() {
         let engine = Engine::new().unwrap();
+        // CI runners have no installed game version; the natives/planning
+        // checks below only make sense where the version json exists.
+        if !crate::versions::version_json_path(&engine, "1.8.9", "forge").is_file() {
+            eprintln!("skipping carbon_189_plan_resolves_arch_natives: 1.8.9 forge is not installed");
+            return;
+        }
         let inst = Instance {
             id: "carbon-189".into(),
             name: "Carbon 1.8.9".into(),

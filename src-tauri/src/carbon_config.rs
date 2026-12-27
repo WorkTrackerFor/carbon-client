@@ -50,7 +50,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "toggleSprint", label: "Toggle sprint", category: "Player", default_on: true },
     ModuleDef { id: "autoRespawn", label: "Auto respawn", category: "Player", default_on: true },
     // Performance
-    ModuleDef { id: "fpsUnlock", label: "FPS unlock + no vsync", category: "Performance", default_on: true },
+    ModuleDef { id: "fpsUnlock", label: "Custom FPS cap", category: "Performance", default_on: true },
     ModuleDef { id: "entityCull", label: "Entity culling", category: "Performance", default_on: false },
     ModuleDef { id: "particleCull", label: "Particle limit", category: "Performance", default_on: false },
     ModuleDef { id: "disableFog", label: "No fog", category: "Performance", default_on: false },
@@ -78,6 +78,7 @@ pub const SETTINGS: &[(&str, &str, f64, f64, f64)] = &[
     ("hud", "background", 0.0, 1.0, 1.0),
     ("entityCull", "distance", 16.0, 128.0, 48.0),
     ("particleCull", "perTick", 0.0, 200.0, 40.0),
+    ("fpsUnlock", "limit", 60.0, 1000.0, 260.0),
     ("fpsLimitUnfocused", "fps", 5.0, 60.0, 30.0),
     ("autoTune", "targetFps", 60.0, 2000.0, 240.0),
 ];

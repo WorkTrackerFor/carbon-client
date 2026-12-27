@@ -37,9 +37,17 @@ every numeric setting. The launcher's Modules tab edits the same `carbon.json`.
 
 - **26.3:** Sodium, Lithium, FerriteCore, Fabric API, ImmediatelyFast, Entity Culling,
   BadOptimizations, Krypton, More Culling (+ Cloth Config) and Sodium Extra, downloaded
-  from Modrinth when a build is available. Iris is added when shaders are on (Sodium
-  Extra sits out then). Carbon's own 26.3 modules add entity/particle culling, no fog,
-  no clouds, low fire, FPS unlock, background FPS cap and CarbonBoost Autotune.
+  from Modrinth when a build is available. Iris is only installed when a shader pack is
+  actually present in the profile's `shaderpacks` folder (Sodium Extra sits out then);
+  a profile with shaders ticked but no pack keeps Iris off. Carbon's own 26.3 modules
+  add entity/particle culling, no fog, no clouds, low fire, a tunable FPS cap (default
+  260, 60–1000 slider; vsync is turned off once and then your own video setting is
+  respected), background FPS cap and CarbonBoost Autotune.
+- **Frame pacing / NVIDIA laptops:** the game runs at above-normal process priority
+  (not High, which can starve the desktop and GPU driver threads). Sodium's log lines
+  about `NVIDIA_THREADED_OPTIMIZATIONS_BROKEN` and `GL_DEBUG_OUTPUT_SYNCHRONOUS` are
+  Sodium's standard NVIDIA workaround, not a Carbon error. Fullbright is applied in
+  the lightmap instead of writing an out-of-range Brightness value.
 - **1.8.9:** faster video settings (VBOs, fast graphics, no smooth lighting or clouds),
   a 3 GB cap on automatic memory, and a small Forge stack from Modrinth: FoamFix,
   FPS Reducer and AI Improvements. Carbon's 1.8.9 modules cover zoom, fullbright,
@@ -65,7 +73,7 @@ This builds both `carbon.jar` files from `ports/`, then writes the installer to
 `dist\Carbon-setup.exe`. To build only the jars, run `.\build-hud.ps1`.
 
 GitHub does the same on every push to the `carbon-client` branch
-(`.github/workflows/release.yml`) and publishes the installer as a pre-release.
+(`.github/workflows/release.yml`) and publishes the installer as the latest release.
 The jars in `src-tauri/resources` are an earlier build; both routes replace them.
 
 ## Layout

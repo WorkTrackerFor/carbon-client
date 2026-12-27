@@ -199,6 +199,21 @@ fn wanted(m: &BoostMod, mc_version: &str, loader: &str, shaders: bool) -> bool {
     }
 }
 
+/// Whether the profile has a shader pack for Iris to actually load. Iris is a
+/// pure overhead add-on when shaders are "enabled" but no pack is installed, so
+/// launch treats that as shaders off (and picks Sodium Extra instead).
+pub fn has_shaderpack(game_dir: &Path) -> bool {
+    let Ok(entries) = fs::read_dir(game_dir.join("shaderpacks")) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+        let path = e.path();
+        (path.is_file() && name.ends_with(".zip"))
+            || (path.is_dir() && !name.ends_with(".disabled") && path.join("shaders").is_dir())
+    })
+}
+
 /// Install the boost stack into `game_dir/mods`. A no-op without any network
 /// traffic once the instance already matches. Files are downloaded to the
 /// shared cache first; replaced jars are moved to `mods-replaced/`, never
@@ -801,6 +816,22 @@ mod tests {
         assert!(!fabric_189.contains(&"foamfix") && !fabric_189.contains(&"FpsReducer"));
         assert!(!ids("1.21.1", "forge").contains(&"foamfix"));
         assert!(!old.contains(&"entityculling"), "the Modrinth 1.8.9 EntityCulling listing is a 1.17 jar");
+    }
+
+    #[test]
+    fn shaderpack_detection_ignores_empty_or_disabled_folders() {
+        let dir = temp("shaderpack");
+        assert!(!has_shaderpack(&dir));
+        let packs = dir.join("shaderpacks");
+        fs::create_dir_all(packs.join("off.zip.disabled")).unwrap();
+        assert!(!has_shaderpack(&dir));
+        fs::create_dir_all(packs.join("folder-pack/shaders")).unwrap();
+        assert!(has_shaderpack(&dir));
+        fs::remove_dir_all(packs.join("folder-pack")).unwrap();
+        assert!(!has_shaderpack(&dir));
+        fs::write(packs.join("pack.zip"), b"zip").unwrap();
+        assert!(has_shaderpack(&dir));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
