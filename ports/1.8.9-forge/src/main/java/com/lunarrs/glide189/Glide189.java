@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.settings.GameSettings;
-import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -17,6 +16,9 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import com.lunarrs.ui.Hud;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import java.time.LocalTime;
@@ -180,31 +182,37 @@ public class Glide189 {
             fps = (int) (frames * 1e9 / (now - windowStart));
             frames = 0; windowStart = now;
         }
-        if (e.type != RenderGameOverlayEvent.ElementType.ALL && e.type != RenderGameOverlayEvent.ElementType.TEXT)
+        // TEXT fires once per frame (ALL as well would draw everything twice)
+        if (e.type != RenderGameOverlayEvent.ElementType.TEXT || mc.currentScreen instanceof GlideGui189)
             return;
 
         ScaledResolution sr = e.resolution;
-        int y = 4;
-        if (cfg.on("fps")) y = line(mc, fps + " fps", y);
+        List<String[]> lines = new ArrayList<String[]>();
+        if (cfg.on("fps")) lines.add(new String[] { Integer.toString(fps), "FPS" });
         if (cfg.on("ping")) {
             Integer ping = null;
             if (mc.getNetHandler() != null && mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID()) != null)
                 ping = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID()).getResponseTime();
-            y = line(mc, (ping == null ? "--" : String.valueOf(ping)) + " ms", y);
+            lines.add(new String[] { ping == null ? "--" : String.valueOf(ping), "ms" });
         }
         if (cfg.on("coords"))
-            y = line(mc, String.format("%d %d %d", mc.thePlayer.getPosition().getX(),
-                    mc.thePlayer.getPosition().getY(), mc.thePlayer.getPosition().getZ()), y);
+            lines.add(new String[] { mc.thePlayer.getPosition().getX() + " " + mc.thePlayer.getPosition().getY()
+                    + " " + mc.thePlayer.getPosition().getZ(), "XYZ" });
         if (cfg.on("clock"))
-            y = line(mc, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), y);
-        if (cfg.on("cps")) y = line(mc, cps(true) + " | " + cps(false) + " CPS", y);
+            lines.add(new String[] { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), "" });
+        if (cfg.on("cps") && !cfg.on("keystrokes"))
+            lines.add(new String[] { cps(true) + " | " + cps(false), "CPS" });
+        float gs = sr.getScaleFactor(), k = gs * 0.5f;
+        Canvas189 canvas = Canvas189.begin();
+        int y = Hud.stack(canvas, Math.round(4 * gs), Math.round(4 * gs), k, lines);
         if (cfg.on("keystrokes")) {
-            GameSettings gs = mc.gameSettings;
-            String keys = keyName(gs.keyBindForward) + keyName(gs.keyBindLeft)
-                    + keyName(gs.keyBindBack) + keyName(gs.keyBindRight)
-                    + " " + cps(true) + "/" + cps(false);
-            y = line(mc, keys, y);
+            GameSettings o = mc.gameSettings;
+            boolean[] down = { o.keyBindForward.isKeyDown(), o.keyBindLeft.isKeyDown(), o.keyBindBack.isKeyDown(),
+                    o.keyBindRight.isKeyDown(), o.keyBindJump.isKeyDown(),
+                    Mouse.isButtonDown(0), Mouse.isButtonDown(1) };
+            Hud.keystrokes(canvas, Math.round(4 * gs), y, k, down, cps(true), cps(false), true);
         }
+        canvas.end();
         if (cfg.on("damageTint")) drawTint(mc, sr, cfg);
         if (cfg.on("crosshair")) drawCrosshair(mc, sr);
         if (cfg.on("armorStatus")) drawArmor(mc, sr);
@@ -247,15 +255,6 @@ public class Glide189 {
             mc.ingameGUI.drawTexturedModalRect(x, y, (id % 14) * 18, (id / 14) * 18, 18, 18);
             y += 20;
         }
-    }
-
-    private String keyName(KeyBinding kb) {
-        return kb.isKeyDown() ? "[X]" : "[.]";
-    }
-
-    private int line(Minecraft mc, String s, int y) {
-        mc.fontRendererObj.drawStringWithShadow(s, 4, y, 0xFFE8ECF2);
-        return y + 11;
     }
 
     private void drawTint(Minecraft mc, ScaledResolution sr, State189 cfg) {

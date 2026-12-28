@@ -3,6 +3,9 @@ package com.lunarrs.glide.hud;
 import com.lunarrs.glide.Glide;
 import com.lunarrs.glide.Glide.State;
 import com.lunarrs.glide.gui.CarbonTheme;
+import com.lunarrs.glide.gui.Canvas21;
+import com.lunarrs.ui.Hud;
+import com.lunarrs.ui.Theme;
 import com.lunarrs.glide.gui.GlideScreen;
 import com.lunarrs.glide.gui.HudEditorScreen;
 import com.lunarrs.glide.mixin.SimpleOptionAccessor;
@@ -30,8 +33,6 @@ import java.util.List;
 public final class GlideHud {
     private GlideHud() {}
 
-    private static final int PAD = 3;
-    private static final int PANEL = 0xA60E1117;
     private static final int MAX_LINES = 8;
     private static final long TEXT_INTERVAL = 100_000_000L;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
@@ -57,7 +58,6 @@ public final class GlideHud {
         int cw, ch, lines;
         final String[] value = new String[MAX_LINES];
         final String[] label = new String[MAX_LINES];
-        final int[] valueWidth = new int[MAX_LINES];
         final int[] color = new int[MAX_LINES];
         final ItemStack[] icon = new ItemStack[MAX_LINES];
 
@@ -69,11 +69,9 @@ public final class GlideHud {
             label[lines] = l;
             color[lines] = c;
             icon[lines] = item;
-            valueWidth[lines] = font.getWidth(v);
-            int width = valueWidth[lines] + (l.isEmpty() ? 0 : font.getWidth(l))
-                    + (item == null ? 0 : 19);
+            int width = Hud.lineWidth(v, l.trim()) + (item == null ? 0 : Hud.ICON);
             cw = Math.max(cw, width);
-            ch += item != null ? 17 : (lines == 0 ? 8 : 10);
+            ch += item != null ? Hud.ICON : Hud.ROW;
             lines++;
         }
     }
@@ -110,7 +108,8 @@ public final class GlideHud {
         if (cfg.on("damageTint")) drawDamageTint(ctx, mc, cfg);
         if (cfg.on("crosshair")) drawCrosshair(ctx, mc, cfg);
         // the editor draws the widgets itself; F1 hides them
-        if (mc.options.hudHidden || mc.currentScreen instanceof HudEditorScreen) return;
+        if (mc.options.hudHidden || mc.currentScreen instanceof HudEditorScreen
+                || mc.currentScreen instanceof GlideScreen) return;
         for (Element e : layout(mc, false)) if (e.visible) draw(ctx, mc, e);
     }
 
@@ -210,8 +209,8 @@ public final class GlideHud {
                 case "clock" -> e.add(font, LocalTime.now().format(CLOCK), "", text, null);
                 case "cps" -> e.add(font, Glide.cps(true) + " | " + Glide.cps(false), " CPS", text, null);
                 case "keystrokes" -> {
-                    e.cw = 58;
-                    e.ch = cfg.setting("keystrokes", "showMouse", 1) > 0.5 ? 70 : 50;
+                    e.cw = Hud.KEYS_W;
+                    e.ch = Hud.keysHeight(cfg.setting("keystrokes", "showMouse", 1) > 0.5);
                 }
                 case "combo" -> e.add(font, Integer.toString(Glide.comboCount), " combo", text, null);
                 case "reach" -> {
@@ -289,9 +288,9 @@ public final class GlideHud {
         for (Element e : ELEMENTS) {
             if (!e.visible) continue;
             float scale = (float) cfg.scale(e.id);
-            int pad = e.id.equals("keystrokes") ? 0 : PAD;
-            e.w = Math.round((e.cw + pad * 2) * scale);
-            e.h = Math.round((e.ch + pad * 2) * scale);
+            int padX = e.id.equals("keystrokes") ? 0 : Hud.PAD * 2;
+            e.w = (int) Math.ceil((e.cw + padX) * scale * 0.5);
+            e.h = (int) Math.ceil(e.ch * scale * 0.5);
             double[] f = cfg.pos(e.id);
             // clamping keeps right-hand widgets on screen without a special case
             e.x = Math.max(0, Math.min((int) Math.round(f[0] * sw), sw - e.w));
@@ -302,78 +301,42 @@ public final class GlideHud {
 
     public static void draw(DrawContext ctx, MinecraftClient mc, Element e) {
         State cfg = State.CURRENT;
-        float scale = (float) cfg.scale(e.id);
-        var mats = ctx.getMatrices();
-        mats.push();
-        mats.translate((float) e.x, (float) e.y, 0f);
-        mats.scale(scale, scale, 1f);
+        double gs = mc.getWindow().getScaleFactor();
+        float k = (float) (gs * cfg.scale(e.id) * 0.5);
+        int x = (int) Math.round(e.x * gs), y = (int) Math.round(e.y * gs);
+        Canvas21 c = Canvas21.begin(ctx);
         if (e.id.equals("keystrokes")) {
-            drawKeystrokes(ctx, mc, cfg);
-        } else {
-            if (cfg.setting("hud", "background", 1) > 0.5) {
-                CarbonTheme.roundRect(ctx, 0, 0, e.cw + PAD * 2, e.ch + PAD * 2, 3, PANEL);
-                CarbonTheme.roundBorder(ctx, 0, 0, e.cw + PAD * 2, e.ch + PAD * 2, 3, CarbonTheme.HAIR);
-            }
-            TextRenderer font = mc.textRenderer;
-            int y = PAD;
-            for (int i = 0; i < e.lines; i++) {
-                int x = PAD, ty = y;
-                if (e.icon[i] != null) {
-                    ctx.drawItem(e.icon[i], x, y);
-                    x += 19;
-                    ty = y + 4;
-                }
-                ctx.drawTextWithShadow(font, e.value[i], x, ty, e.color[i]);
-                if (!e.label[i].isEmpty())
-                    ctx.drawTextWithShadow(font, e.label[i], x + e.valueWidth[i], ty, CarbonTheme.MUTED);
-                y += e.icon[i] != null ? 17 : 10;
-            }
-        }
-        mats.pop();
-    }
-
-    // ---------- keystrokes ----------
-
-    private static void drawKeystrokes(DrawContext ctx, MinecraftClient mc, State cfg) {
-        var o = mc.options;
-        TextRenderer font = mc.textRenderer;
-        key(ctx, font, "W", 20, 0, 18, 18, o.forwardKey.isPressed());
-        key(ctx, font, "A", 0, 20, 18, 18, o.leftKey.isPressed());
-        key(ctx, font, "S", 20, 20, 18, 18, o.backKey.isPressed());
-        key(ctx, font, "D", 40, 20, 18, 18, o.rightKey.isPressed());
-        boolean jump = o.jumpKey.isPressed();
-        key(ctx, font, "", 0, 40, 58, 10, jump);
-        ctx.fill(17, 44, 41, 46, jump ? CarbonTheme.ACCENT_INK : CarbonTheme.MUTED);
-        if (cfg.setting("keystrokes", "showMouse", 1) > 0.5) {
+            var o = mc.options;
             long handle = mc.getWindow().getHandle();
-            mouseKey(ctx, font, "LMB", Glide.cps(true), 0,
-                    GLFW.glfwGetMouseButton(handle, 0) == GLFW.GLFW_PRESS);
-            mouseKey(ctx, font, "RMB", Glide.cps(false), 30,
-                    GLFW.glfwGetMouseButton(handle, 1) == GLFW.GLFW_PRESS);
+            boolean[] down = { o.forwardKey.isPressed(), o.leftKey.isPressed(), o.backKey.isPressed(),
+                    o.rightKey.isPressed(), o.jumpKey.isPressed(),
+                    GLFW.glfwGetMouseButton(handle, 0) == GLFW.GLFW_PRESS,
+                    GLFW.glfwGetMouseButton(handle, 1) == GLFW.GLFW_PRESS };
+            Hud.keystrokes(c, x, y, k, down, Glide.cps(true), Glide.cps(false),
+                    cfg.setting("keystrokes", "showMouse", 1) > 0.5);
+        } else {
+            if (cfg.setting("hud", "background", 1) > 0.5)
+                Hud.panel(c, x, y, e.cw + Hud.PAD * 2, e.ch, k, Theme.HUD);
+            int top = y, left = x + Math.round(Hud.PAD * k);
+            for (int i = 0; i < e.lines; i++) {
+                boolean item = e.icon[i] != null;
+                int row = Math.round((item ? Hud.ICON : Hud.ROW) * k);
+                int tx = left;
+                if (item) {
+                    // the item renderer works in 16x16 units
+                    float s = (Hud.ICON - 6) * k / 16f;
+                    var mats = ctx.getMatrices();
+                    mats.push();
+                    mats.translate(left, top + 3 * k, 0f);
+                    mats.scale(s, s, 1f);
+                    ctx.drawItem(e.icon[i], 0, 0);
+                    mats.pop();
+                    tx += Math.round(Hud.ICON * k);
+                }
+                Hud.line(c, tx, top + row / 2, k, e.value[i], e.label[i], e.color[i]);
+                top += row;
+            }
         }
-    }
-
-    private static void key(DrawContext ctx, TextRenderer font, String label,
-                            int x, int y, int w, int h, boolean down) {
-        CarbonTheme.roundRect(ctx, x, y, w, h, 3, down ? 0xE63EE6C4 : PANEL);
-        CarbonTheme.roundBorder(ctx, x, y, w, h, 3, down ? CarbonTheme.ACCENT_HOV : CarbonTheme.HAIR);
-        if (!label.isEmpty())
-            ctx.drawTextWithShadow(font, label, x + (w - font.getWidth(label) + 1) / 2,
-                    y + (h - 7) / 2, CarbonTheme.TEXT);
-    }
-
-    /** 28x18 mouse button: name on top, clicks per second underneath. */
-    private static void mouseKey(DrawContext ctx, TextRenderer font, String name, int cps,
-                                 int x, boolean down) {
-        key(ctx, font, "", x, 52, 28, 18, down);
-        var mats = ctx.getMatrices();
-        mats.push();
-        mats.translate(x + 14f, 54f, 0f);
-        mats.scale(0.75f, 0.75f, 1f);
-        ctx.drawTextWithShadow(font, name, -font.getWidth(name) / 2, 0, CarbonTheme.TEXT);
-        String rate = cps + " CPS";
-        ctx.drawTextWithShadow(font, rate, -font.getWidth(rate) / 2, 10,
-                down ? CarbonTheme.ACCENT_INK : CarbonTheme.MUTED);
-        mats.pop();
+        c.end();
     }
 }

@@ -18,6 +18,9 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:0.20.1"
 }
 
+sourceSets.main.java.srcDir '../common/java'
+sourceSets.main.resources.srcDir '../common/resources'
+
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {

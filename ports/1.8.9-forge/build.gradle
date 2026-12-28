@@ -32,6 +32,10 @@ dependencies {
     // Gson ships with Minecraft 1.8.9; nothing else required.
 }
 
+// menu and HUD drawing shared with the other ports
+sourceSets.main.java.srcDir '../common/java'
+sourceSets.main.resources.srcDir '../common/resources'
+
 processResources {
     inputs.property "version", project.version
     inputs.property "mcversion", project.minecraft.version

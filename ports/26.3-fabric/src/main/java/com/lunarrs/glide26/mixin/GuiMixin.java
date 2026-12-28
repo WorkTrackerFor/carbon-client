@@ -14,6 +14,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.lunarrs.ui.Hud;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
@@ -48,38 +51,39 @@ public abstract class GuiMixin {
         applyGamma(mc, cfg);
         applySprint(mc, cfg);
 
+        // nothing of ours behind the mod menu
+        if (((GuiAccessorMixin) (Object) mc.gui).glide$currentScreen() instanceof com.lunarrs.glide26.Glide26Screen)
+            return;
         var extractor = new GuiGraphicsExtractor(mc, guiRenderState,
                 mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
         LocalPlayer p = mc.player;
-        int y = 4;
-        if (cfg.on("fps")) y = line(extractor, mc, glide$fps + " fps", y);
+        List<String[]> lines = new ArrayList<>();
+        if (cfg.on("fps")) lines.add(new String[] { Integer.toString(glide$fps), "FPS" });
         if (cfg.on("ping")) {
             var conn = mc.getConnection();
             var info = conn == null ? null : conn.getPlayerInfo(p.getUUID());
-            y = line(extractor, mc, (info == null ? "--" : info.getLatency()) + " ms", y);
+            lines.add(new String[] { info == null ? "--" : Integer.toString(info.getLatency()), "ms" });
         }
         if (cfg.on("coords")) {
             var pos = p.position();
-            y = line(extractor, mc, String.format("%d %d %d",
-                    (int) Math.floor(pos.x), (int) Math.floor(pos.y), (int) Math.floor(pos.z)), y);
+            lines.add(new String[] { (int) Math.floor(pos.x) + " " + (int) Math.floor(pos.y) + " "
+                    + (int) Math.floor(pos.z), "XYZ" });
         }
         if (cfg.on("clock"))
-            y = line(extractor, mc, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), y);
-        if (cfg.on("cps"))
-            y = line(extractor, mc, Glide26.cps(true) + " | " + Glide26.cps(false) + " CPS", y);
+            lines.add(new String[] { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), "" });
+        if (cfg.on("cps") && !cfg.on("keystrokes"))
+            lines.add(new String[] { Glide26.cps(true) + " | " + Glide26.cps(false), "CPS" });
+        float gs = (float) mc.getWindow().getGuiScale(), k = gs * 0.5f;
+        var canvas = com.lunarrs.glide26.Canvas26.begin(extractor);
+        int y = Hud.stack(canvas, Math.round(4 * gs), Math.round(4 * gs), k, lines);
         if (cfg.on("keystrokes")) {
             var o = mc.options;
-            String keys = (o.keyUp.isDown() ? "W" : ".") + (o.keyLeft.isDown() ? "A" : ".")
-                    + (o.keyDown.isDown() ? "S" : ".") + (o.keyRight.isDown() ? "D" : ".")
-                    + " " + Glide26.cps(true) + "/" + Glide26.cps(false);
-            y = line(extractor, mc, keys, y);
+            boolean[] down = { o.keyUp.isDown(), o.keyLeft.isDown(), o.keyDown.isDown(), o.keyRight.isDown(),
+                    o.keyJump.isDown(), o.keyAttack.isDown(), o.keyUse.isDown() };
+            Hud.keystrokes(canvas, Math.round(4 * gs), y, k, down, Glide26.cps(true), Glide26.cps(false), true);
         }
+        canvas.end();
         if (cfg.on("damageTint")) drawTint(extractor, mc, cfg);
-    }
-
-    private int line(GuiGraphicsExtractor g, Minecraft mc, String s, int y) {
-        g.text(mc.font, s, 4, y, 0xFFE8ECF2, true);
-        return y + 11;
     }
 
     private void drawTint(GuiGraphicsExtractor g, Minecraft mc, State cfg) {

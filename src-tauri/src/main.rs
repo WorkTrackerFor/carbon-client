@@ -77,7 +77,8 @@ fn main() {
                 ] {
                     let src = res.join(name);
                     let dst = cache.join(name);
-                    if src.is_file() && !dst.exists() {
+                    // always refresh, so a launcher update delivers its new mod jars
+                    if src.is_file() {
                         let _ = std::fs::copy(&src, &dst);
                     }
                 }

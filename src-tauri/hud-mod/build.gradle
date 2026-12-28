@@ -17,6 +17,10 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 }
 
+// menu and HUD drawing shared with the 1.8.9 and 26.3 ports
+sourceSets.main.java.srcDir '../../ports/common/java'
+sourceSets.main.resources.srcDir '../../ports/common/resources'
+
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {

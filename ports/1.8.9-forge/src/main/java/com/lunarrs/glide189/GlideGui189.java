@@ -1,97 +1,78 @@
 package com.lunarrs.glide189;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiButton;
+import com.lunarrs.ui.Menu;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.gui.ScaledResolution;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-/**
- * Carbon module GUI for 1.8.9: toggle buttons, Esc closes.
- * Jett-style skin: square, matte, teal — flat panel fill, card buttons with a
- * 1px teal border, hover swap + accent text. Hit-testing is the stock
- * buttonList/actionPerformed flow.
- */
-public class GlideGui189 extends GuiScreen {
-    static final int PANEL = 0x9E0A0B0D;
-    static final int CARD = 0xB013151A;
-    static final int CARD_HOV = 0xB81B1F27;
-    static final int ACCENT = 0xFF3EE6C4;
-    static final int TEXT = 0xFFE8ECF2;
-    static final int MUTED = 0xFF7F8896;
-
+/** The Carbon mod menu on 1.8.9. Layout and drawing live in the shared {@link Menu}. */
+public class GlideGui189 extends GuiScreen implements Menu.Host {
     private static final String[][] ROWS = {
-        { "fps", "FPS" }, { "ping", "Ping" }, { "coords", "Coordinates" },
-        { "clock", "Clock" }, { "cps", "CPS" }, { "keystrokes", "Keystrokes" },
-        { "damageTint", "Damage tint" }, { "carbonLite", "CarbonLite Shader" },
-        { "crosshair", "Custom crosshair" }, { "fullbright", "Fullbright" },
-        { "fovChanger", "FOV changer" }, { "zoom", "Zoom (C)" },
-        { "toggleSprint", "Toggle sprint" },
+        { "fps", "FPS", "HUD" }, { "ping", "Ping", "HUD" }, { "coords", "Coordinates", "HUD" },
+        { "clock", "Clock", "HUD" }, { "cps", "CPS", "HUD" }, { "keystrokes", "Keystrokes", "HUD" },
+        { "armorStatus", "Armor status", "HUD" }, { "potionStatus", "Potion status", "HUD" },
+        { "damageTint", "Damage tint", "Visual" }, { "carbonLite", "CarbonLite", "Visual" },
+        { "crosshair", "Crosshair", "Visual" }, { "fullbright", "Fullbright", "Visual" },
+        { "fovChanger", "FOV changer", "Player" }, { "zoom", "Zoom (C)", "Player" },
+        { "toggleSprint", "Toggle sprint", "Player" }, { "autoRespawn", "Auto respawn", "Player" },
+        { "fpsUnlock", "FPS unlock", "Boost" },
     };
 
-    private int titleY;
+    private final Menu menu = new Menu(this);
 
-    @Override
-    public void initGui() {
-        buttonList.clear();
-        int x = width / 2 - 100;
-        int startY = height / 2 - (ROWS.length * 24) / 2;
-        titleY = startY - 26;
-        for (int i = 0; i < ROWS.length; i++) {
-            String id = ROWS[i][0];
-            boolean on = State189.CURRENT.on(id);
-            buttonList.add(new JettButton(i, x, startY + i * 24, 200, 20,
-                    ROWS[i][1] + ": " + (on ? "ON" : "OFF")));
-        }
+    @Override public List<Menu.Item> items() {
+        List<Menu.Item> out = new ArrayList<Menu.Item>();
+        for (String[] r : ROWS) out.add(new Menu.Item(r[0], r[1], r[2]));
+        return out;
     }
+    @Override public boolean isOn(String id) { return State189.CURRENT.on(id); }
+    @Override public void toggle(String id) {
+        State189.CURRENT.modules.put(id, !State189.CURRENT.on(id));
+    }
+    @Override public List<Menu.Slider> sliders(String id) { return Collections.<Menu.Slider>emptyList(); }
+    @Override public void set(String module, String key, double value) {}
+    @Override public void save() { State189.save(State189.CURRENT); }
+    @Override public boolean canEditHud() { return false; }
+    @Override public void editHud() {}
+    @Override public List<Menu.Action> actions() { return Collections.<Menu.Action>emptyList(); }
+    @Override public void action(int index) {}
 
-    @Override
-    protected void actionPerformed(GuiButton button) throws IOException {
-        if (button.id < 0 || button.id >= ROWS.length) return;
-        String id = ROWS[button.id][0];
-        State189 cfg = State189.CURRENT;
-        cfg.modules.put(id, !cfg.on(id));
-        State189.save(cfg);
-        initGui();
-    }
+    private int px(int v) { return v * new ScaledResolution(mc).getScaleFactor(); }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        // Matte panel backdrop (replaces the vanilla dirt background).
-        Gui.drawRect(0, 0, width, height, PANEL);
-        // Tiny diamond mark above the title.
-        int cx = width / 2;
-        for (int i = 0; i < 5; i++) {
-            int half = i < 2 ? i : 4 - i;
-            Gui.drawRect(cx - half, titleY - 14 + i, cx + half + 1, titleY - 13 + i, ACCENT);
-        }
-        drawCenteredString(fontRendererObj, "CARBON", cx, titleY, ACCENT);
-        drawCenteredString(fontRendererObj, "GLIDE 1.8.9", cx, titleY + 12, MUTED);
-        super.drawScreen(mouseX, mouseY, partialTicks);
+        Canvas189 canvas = Canvas189.begin();
+        menu.draw(canvas, mc.displayWidth, mc.displayHeight, px(mouseX), px(mouseY));
+        canvas.end();
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        menu.click(px(mouseX), px(mouseY), button);
+    }
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        menu.scroll(Mouse.getEventDWheel());
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            if (!menu.escape()) mc.displayGuiScreen(null);
+        } else if (keyCode == Keyboard.KEY_BACK) menu.backspace();
+        else menu.type(typedChar);
     }
 
     @Override
     public boolean doesGuiPauseGame() {
         return false;
-    }
-
-    /** Square toggle button: CARD fill, teal border; hover CARD_HOV + accent text. */
-    static class JettButton extends GuiButton {
-        JettButton(int id, int x, int y, int w, int h, String label) {
-            super(id, x, y, w, h, label);
-        }
-
-        @Override
-        public void drawButton(Minecraft mc, int mouseX, int mouseY) {
-            if (!visible) return;
-            boolean hov = mouseX >= xPosition && mouseX < xPosition + width && mouseY >= yPosition && mouseY < yPosition + height;
-            Gui.drawRect(xPosition, yPosition, xPosition + width, yPosition + height, ACCENT);
-            Gui.drawRect(xPosition + 1, yPosition + 1, xPosition + width - 1, yPosition + height - 1, hov ? CARD_HOV : CARD);
-            FontRenderer fr = mc.fontRendererObj;
-            fr.drawStringWithShadow(displayString, xPosition + 6, yPosition + (height - fr.FONT_HEIGHT) / 2,
-                    hov ? ACCENT : TEXT);
-        }
     }
 }
